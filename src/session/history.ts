@@ -16,7 +16,7 @@ import { ADAPT_TEXT, deloadText, ECHELON_TEXT, exerciseMoreText, fmtKg, harderVa
 import { decideIntensity, type IntensityDecision, type IntensityTime } from './intensity';
 import { deloadGapBlocked, deloadLoad, deloadSignal, deloadWeekActive, laterActive, pendingAdapt, restSignal } from './adapt-accept';
 import { evaluateEchelon, firstFinishedAt, levelIndex, proposeHold, type EchelonProposal, type ProgVariant } from './progression';
-import { PROGRESSION, type ProgressionConfig } from './progression-config';
+import { CALIBRATION_JUMP, PROGRESSION, type ProgressionConfig } from './progression-config';
 
 /** Pas de charge quand aucun palier réel n'est connu (barre sans disques déclarés, machine, sac à dos…). Valeur prudente, NON SOURCÉ. */
 export const DEFAULT_LOAD_STEP_KG = 1;
@@ -339,8 +339,23 @@ export function proposeProgression(i0: ProgressionInput): Progression {
   // Séance valable (§1.1, §7 point 8) : terminée, toutes les séries PRÉVUES de cette séance-là faites (et non celles du plan actuel), hors étalonnage.
   const row = i.sessions?.find((s) => s.id === lastSets[0]?.sessionId);
   if ((row && row.status !== 'faite') || lastSets.length < plannedFor(row, ex.movementId, fallbackPlanned)) return keep('incomplet', PROGRESSION_TEXT.garder);
-  if (lastSets.some((s) => s.isCalibration)) return keep('garder', PROGRESSION_TEXT.garder);
   if (failureLock) return keep('apprentissage', PROGRESSION_TEXT.apprentissage);
+  // load-calibration.md « Série nettement trop légère » B (coach 28/11/2026, PROVISOIRE) : après l'étalonnage, si toutes les séries faites
+  // à la DERNIÈRE charge sont au haut de la fourchette ou au-dessus à réserve 4+ (sans douleur), un cran au-dessus (C6 : <= +20 %).
+  // Gels déjà passés plus haut (douleur, symptôme, grossesse, plafond, reprise, séance manquée, débutant après échec). Superset : charge
+  // fixe. Débutant ou technique : C3 (2 séances au sommet), l'étalonnage compte comme la 1re -> « encore une séance ».
+  if (lastSets.some((s) => s.isCalibration)) {
+    const atLast = cur === null ? [] : lastSets.filter((s) => s.loadKg === cur);
+    const light = atLast.length > 0 && atLast.every((s) => !s.pain && s.reps !== null && s.reps >= ex.repsMax && s.rir !== null && s.rir >= CALIBRATION_JUMP.minRir);
+    if (!light || cur === null || ex.adaptApplied || pendingAdapt(i.adaptEvents ?? [], ex.movementId) || deloadWeekActive(i.adaptEvents ?? [], ex.movementId, i.now ?? Date.now(), cfg)) {
+      return keep('garder', PROGRESSION_TEXT.garder);
+    }
+    if (ex.supersetGroup) return keep('paire', PROGRESSION_TEXT.paire);
+    if (beginner || i.technical) return keep('attente', PROGRESSION_TEXT.attente);
+    const up = loads.filter((l) => l > cur).sort((a, b) => a - b)[0];
+    if (up !== undefined && jumpAllowed(cur, up, cfg)) return { action: 'hausse', loadKg: up, echelon: null, reason: 'double_progression', text: loadMoreText(up - cur) };
+    return up === undefined ? keep('sommet', PROGRESSION_TEXT.sommet) : keep('saut', PROGRESSION_TEXT.saut);
+  }
 
   // Acceptation en un appui : un seul changement à la fois par exercice ; pendant la semaine allégée aucune montée.
   const adaptEvents = i.adaptEvents ?? [];

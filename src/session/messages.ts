@@ -30,6 +30,8 @@ export const PROGRESSION_TEXT = {
   sommet: 'Tu es au plus lourd de ton matériel : garde cette charge, sans dépasser le nombre de répétitions prévu.',
   maintien: 'Pour les maintiens, la durée n’augmente pas dans cette version.',
   garder: 'Garde la même charge.',
+  /** load-calibration.md « Série nettement trop légère » C (coach 28/11/2026) : charge gardée en attendant une 2e série propre. */
+  attenteSerie: 'Bonne série. Si la suivante est aussi facile, on montera la charge.',
   symptome: 'Pas d’augmentation tant qu’une séance n’est pas terminée sans symptôme.',
   /** D26 (SUP-0 point 2, R3) : charge fixe tant que l'exercice est en superset. */
   paire: 'Exercice en superset : garde la même charge, sans dépasser le nombre de répétitions prévu.',

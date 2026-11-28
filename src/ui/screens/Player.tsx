@@ -10,7 +10,7 @@ import { curveSeries } from '../../session/history-view';
 import { gentlerAlternative, lastTime, lastTimeEchelon, painCheck, proposeProgression, withoutCreatedSets } from '../../session/history';
 import {
   C4_STOP_SIGNS, C4_STOP_TEXT, C4_TITLE, C4_URGENT_SIGNS, DROP_LIMIT_TEXT, ECHELON_TEXT, G6_SIGNS, G6_STOP_TEXT, G6_TITLE, G6_URGENT_TEXT, loadLessText, loadMoreText,
-  PAIN_HELP_TEXT, PAIN_STOP_TEXT, PAIR_FIRST_SESSION_TEXT, CARDIO_PLAY_TEXT, R5_SIGNS, R5_STOP_TEXT, SOUND_NOTE, SYMPTOM_RESUME_CONFIRM, U1_TEL, U1_TEXT, WAKE_LOCK_BANNER,
+  PAIN_HELP_TEXT, PAIN_STOP_TEXT, PAIR_FIRST_SESSION_TEXT, PROGRESSION_TEXT, CARDIO_PLAY_TEXT, R5_SIGNS, R5_STOP_TEXT, SOUND_NOTE, SYMPTOM_RESUME_CONFIRM, U1_TEL, U1_TEXT, WAKE_LOCK_BANNER,
 } from '../../session/messages';
 import type { PairPain } from '../../session/engine';
 import { loadGeneratorInput } from '../../session/program';
@@ -359,7 +359,7 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
       } else if (s && s.loadKg !== null && input.loadKg != null && s.loadKg !== input.loadKg) {
         const d = Math.abs(s.loadKg - input.loadKg);
         setSuggestion({ exercise: r.entry.exercise, text: s.loadKg > input.loadKg ? loadMoreText(d) : loadLessText(d) });
-      } else if (s && s.action === 'garder') setSuggestion({ exercise: r.entry.exercise, text: 'Garde la même charge.' });
+      } else if (s && s.action === 'garder') setSuggestion({ exercise: r.entry.exercise, text: r.waitClean ? PROGRESSION_TEXT.attenteSerie : PROGRESSION_TEXT.garder });
       else setSuggestion(null);
     });
 

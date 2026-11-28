@@ -207,8 +207,10 @@ export interface EngineState {
   calibDrops?: number[];
   /** Point 4 (06/11/2026) : un index d'exercice par série propre consécutive d'étalonnage (réserve >= 4 au haut de la fourchette) ; remis à zéro sinon. */
   calibClean?: number[];
-  /** Point 4 : un index d'exercice par hausse d'étalonnage faite dans la séance (1 au plus). */
+  /** Point 4 : un index d'exercice par hausse d'étalonnage faite dans la séance (1 au plus, 2 si séries nettement trop légères). */
   calibRaises?: number[];
+  /** 28/11/2026 : à un bras ou une jambe, côté gauche « nettement trop léger » noté en attente (-(index + 1)) jusqu'au côté droit. */
+  calibLight?: number[];
 }
 
 export interface SetInput {
@@ -263,6 +265,8 @@ export interface SetResult {
   pairPain?: PairPain | null;
   /** C1 [kine] : 2 baisses de charge déjà faites sur cet exercice dans la séance : plus de 3e baisse, message « version plus facile ou on arrête là ». */
   dropLimit?: boolean;
+  /** Étalonnage : série propre, la charge est gardée seulement en attendant une 2e série propre (texte « on montera »). */
+  waitClean?: boolean;
 }
 
 // ----- Aides -----
@@ -402,6 +406,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
   let echelonChange: SetResult['echelonChange'] = null;
   let pairPain: PairPain | null = null;
   let dropLimit = false;
+  let waitClean = false;
   if (pain) {
     // R4 : l'exercice s'arrête, séries restantes annulées, charge gelée, pas de repos.
     next.skipped.push(st.exercise);
@@ -456,8 +461,20 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
           streak = prev.filter((x) => x === st.exercise).length + 1;
           next.calibClean = [...reset, ...prev.filter((x) => x === st.exercise), st.exercise];
         }
+        // load-calibration.md « Série nettement trop légère » (28/11/2026) : réserve 4+ et répétitions >= haut de la fourchette + marge ->
+        // hausse dès la série suivante (sans attendre une 2e série propre), un cran, plafonds de saut inchangés ; à un bras ou une jambe,
+        // les deux côtés doivent l'être. Jamais en superset (charge fixe, D26) ; plafond, grossesse, gel douleur : `capped` ci-dessous.
+        const lightSet = clean && !ex.supersetGroup && entry.reps >= ex.repsMax + CALIBRATION_JUMP.tooLightExtraReps;
+        const prevLight = state.calibLight ?? [];
+        next.calibLight = prevLight.filter((x) => x !== pending);
+        if (lightSet && !lastSide) next.calibLight.push(pending);
+        const tooLight = lightSet && lastSide && (!isPerSide(ex) || prevLight.includes(pending));
         const raisesDone = (state.calibRaises ?? []).filter((x) => x === st.exercise).length;
-        const raiseLocked = streak < CALIBRATION_JUMP.cleanSetsToRaise || raisesDone >= CALIBRATION_JUMP.maxRaisesPerSession;
+        const heavyTechnical = CALIBRATION_JUMP.heavyTechnicalFiches.includes(ex.movementId);
+        const raiseLocked = tooLight
+          ? raisesDone >= (heavyTechnical ? CALIBRATION_JUMP.maxRaisesPerSession : CALIBRATION_JUMP.tooLightMaxRaises)
+          : streak < CALIBRATION_JUMP.cleanSetsToRaise || raisesDone >= CALIBRATION_JUMP.maxRaisesPerSession;
+        const noRaise = capped || !!rep?.noRaise || !!ctx.raiseFrozen?.(ex);
         const loads = ctx.availableLoadsKg(ex, entry.loadKg);
         suggestion = nextCalibrationStep({
           rir: entry.rir,
@@ -465,9 +482,9 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
           repsMin: ex.repsMin,
           repsMax: ex.repsMax,
           rirTarget: ex.rirTarget,
-          capped: capped || !!rep?.noRaise || !!ctx.raiseFrozen?.(ex) || raiseLocked,
+          capped: noRaise || raiseLocked,
           // Décision utilisateur 05/11 (PROVISOIRE) : plafond du saut entre deux séries et série propre exigée.
-          maxJumpRatio: CALIBRATION_JUMP.heavyTechnicalFiches.includes(ex.movementId) ? CALIBRATION_JUMP.heavyTechnicalRatio : CALIBRATION_JUMP.otherRatio,
+          maxJumpRatio: heavyTechnical ? CALIBRATION_JUMP.heavyTechnicalRatio : CALIBRATION_JUMP.otherRatio,
           minRirToRaise: CALIBRATION_JUMP.minRir,
           pain: false,
           loadKg: entry.loadKg,
@@ -477,6 +494,8 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
         });
         if (maxKg !== null && suggestion.loadKg !== null && suggestion.loadKg > maxKg) suggestion = { ...suggestion, action: 'baisse', loadKg: maxKg };
         if (suggestion.action === 'hausse') next.calibRaises = [...(next.calibRaises ?? []), st.exercise];
+        // Texte C (load-calibration.md) : série propre, charge gardée seulement pour attendre la 2e série propre (jamais sous un gel).
+        else if (suggestion.action === 'garder' && lastSide && clean && !noRaise && !tooLight && streak < CALIBRATION_JUMP.cleanSetsToRaise && raisesDone < CALIBRATION_JUMP.maxRaisesPerSession) waitClean = true;
         // adaptation-regles.md C1 [kine] : au plus MAX_CALIB_DROPS paliers de baisse dans une même séance sur un exercice ; ensuite on garde
         // la charge et l'écran propose une version plus facile ou d'arrêter là (la baisse reste un choix de la personne).
         if (suggestion.action === 'baisse') {
@@ -503,7 +522,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
     next.phase = 'fin';
     next.rest = null;
   }
-  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}) };
+  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}) };
 }
 
 /** « Ça fait mal » : même effet que `completeSet({pain: true})`. La série en cours est enregistrée avec pain = true. */
