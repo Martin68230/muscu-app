@@ -1,4 +1,6 @@
 import { INJURY_ZONES, SPORT_EFFORTS, SPORT_FEELINGS, SPORT_KEYS, SPORT_SIGNS, type TableName } from './model';
+import { ALL_OPTION_TAGS as KNOWN_TAGS } from './equipment-options';
+import { MAX_PLACE_PRESETS, PLACE_NAME_MAX } from './place-presets';
 
 // Validation des fichiers importés (export JSON, et plus tard réponse d'une IA) :
 // on refuse tout enregistrement dont un champ attendu manque ou a le mauvais type.
@@ -30,6 +32,8 @@ export const SPECS: Record<TableName, Spec> = {
     aiEnabled: 'boolean',
     place: 'string?',
     dayPlaces: 'array?',
+    placePresets: 'array?',
+    dayPresets: 'array?',
     pregnancy: 'string?',
     profileCompletedAt: 'string?',
     progressionLog: 'array?',
@@ -198,7 +202,7 @@ export const SPECS: Record<TableName, Spec> = {
 
 /** Champs ajoutés après coup : peuvent manquer dans une ancienne sauvegarde. */
 const MAY_BE_MISSING: Partial<Record<TableName, string[]>> = {
-  profile: ['place', 'pregnancy', 'profileCompletedAt', 'progressionLog', 'reprise', 'gagnerDuTemps', 'seanceCardio', 'salleAccess', 'exterieur', 'neckScreen', 'sportPlan', 'catchUpLog', 'dayPlaces'],
+  profile: ['place', 'pregnancy', 'profileCompletedAt', 'progressionLog', 'reprise', 'gagnerDuTemps', 'seanceCardio', 'salleAccess', 'exterieur', 'neckScreen', 'sportPlan', 'catchUpLog', 'dayPlaces', 'placePresets', 'dayPresets'],
   programs: ['inputsHash', 'generatorVersion', 'explanation', 'messages', 'durationMin', 'family', 'missedAnswers', 'lightDays', 'cardioOption'],
   sessions: ['cursor', 'restEndsAt', 'restTotalMs', 'restKind', 'phase', 'skippedExercises', 'painExercises', 'loadsKg', 'plan', 'lastActionAt', 'endReason', 'echelonSwitches', 'calibDecided', 'calibDrops', 'summary', 'decidedAt', 'originDate', 'postponedTo', 'dejaDecalee', 'created', 'imported'],
   sets: ['targetRir', 'isCalibration', 'isWarmup', 'echelon', 'bandResistance', 'holdSec', 'side', 'capped', 'painZone', 'restTakenSec', 'felt'],
@@ -265,6 +269,8 @@ export function validateRow(table: TableName, row: unknown): string[] {
   if (table === 'profile' && Array.isArray(r.dayPlaces) && r.dayPlaces.length !== 0 && (r.dayPlaces.length !== 7 || r.dayPlaces.some((x) => !['salle', 'maison', 'dehors', 'repos'].includes(String(x))))) {
     errors.push(`${table}/${String(r.id ?? '?')} : champ « dayPlaces » invalide`);
   }
+  // Préréglages de lieu (28/11/2026) : forme fermée, étiquettes connues, préréglage de chaque jour existant (un import ne doit pas en introduire d'inconnus).
+  if (table === 'profile') errors.push(...placePresetErrors(r.placePresets, r.dayPresets, `${table}/${String(r.id ?? '?')}`));
   if (table === 'profile' && Array.isArray(r.progressionLog)) {
     const kinds = ['montee', 'descente', 'refus', 'niveau', 'annule', 'adapt_accepte', 'adapt_plus_tard', 'adapt_applique', 'adapt_annule'];
     const bad = r.progressionLog.some((e) => typeOf(e) !== 'object' || !kinds.includes(String((e as Record<string, unknown>).type)));
@@ -398,6 +404,28 @@ export function sanitizeRow(table: TableName, row: Record<string, unknown>): Rec
   const known = new Set([...Object.keys(SYNC), ...Object.keys(SPECS[table])]);
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(row)) if (known.has(k)) out[k] = row[k];
+  return out;
+}
+
+/** Préréglages de lieu : 20 au plus, id et nom courts, nature maison / salle, étiquettes de materiel-tags.json ; dayPresets vide ou 7 valeurs (id connu ou null). */
+function placePresetErrors(presets: unknown, days: unknown, where: string): string[] {
+  const out: string[] = [];
+  const ids = new Set<string>();
+  if (presets !== undefined && presets !== null) {
+    const ok = Array.isArray(presets) && presets.length <= MAX_PLACE_PRESETS && presets.every((p) => {
+      const o = p as Record<string, unknown>;
+      const good = typeOf(p) === 'object' && typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 64 && !ids.has(o.id)
+        && typeof o.name === 'string' && o.name.trim().length > 0 && o.name.length <= PLACE_NAME_MAX && (o.kind === 'maison' || o.kind === 'salle')
+        && Array.isArray(o.tags) && o.tags.length <= KNOWN_TAGS.length && o.tags.every((t) => typeof t === 'string' && KNOWN_TAGS.includes(t));
+      if (good) ids.add(o.id as string);
+      return good;
+    });
+    if (!ok) out.push(`${where} : champ « placePresets » invalide`);
+  }
+  if (days !== undefined && days !== null) {
+    const ok = Array.isArray(days) && (days.length === 0 || (days.length === 7 && days.every((d) => d === null || (typeof d === 'string' && ids.has(d)))));
+    if (!ok) out.push(`${where} : champ « dayPresets » invalide`);
+  }
   return out;
 }
 

@@ -18,6 +18,7 @@ import { HealthNoticeText } from '../HealthNotice';
 import { GainToggle, gainDisabledReason } from '../GainToggle';
 import { SwitchRow } from '../SwitchRow';
 import { DayPlacesCard } from './DayPlaces';
+import { PlacePresetsCard } from './PlacePresets';
 import { validDayPlaces } from '../../generator/day-places';
 import { D30_TEXT } from '../../session/messages';
 import { CORRECTIF_COU } from '../../generator/config';
@@ -208,6 +209,8 @@ export function Profile({ profile, onChange, onWiped, onEditStep, onNoteSport }:
       </div>
 
       <DayPlacesCard profile={profile} onChange={onChange} />
+
+      <PlacePresetsCard profile={profile} onChange={onChange} />
 
       <MySportCard profile={profile} onChange={onChange} onNote={() => onNoteSport?.()} />
 

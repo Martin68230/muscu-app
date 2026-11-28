@@ -4,6 +4,7 @@ import type { DayPlace, Profile } from '../../data/model';
 import { update } from '../../data/repo';
 import { WEEKDAYS } from '../../data/profile-setup';
 import { dominantPlace, PLACE_PRESETS, validDayPlaces } from '../../generator/day-places';
+import { dayChoice, presetsOf, resolveEquipment, setDayChoice } from '../../data/place-presets';
 
 export const DAY_PLACE_TEXT = {
   title: 'Lieu de chaque jour',
@@ -14,6 +15,7 @@ export const DAY_PLACE_TEXT = {
   someGym: 'Salle lun / mer / ven, maison le reste',
   allHome: 'Tous à la maison',
   back: 'Revenir à un seul lieu',
+  common: (k: string, names: string[]) => `Cette semaine, les jours « ${k} » utilisent seulement le matériel commun à : ${names.join(', ')}.`,
   tip: 'Les jours de salle sont utilisés en premier. Un jour de repos ne reçoit jamais de séance.',
 } as const;
 export const DAY_PLACE_CHOICES: [DayPlace, string][] = [['salle', 'Salle'], ['maison', 'Maison'], ['dehors', 'Dehors'], ['repos', 'Repos']];
@@ -30,11 +32,17 @@ export function dayPlacesSummary(dp: readonly DayPlace[] | null, place: string |
 
 export function DayPlacesCard({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
   const dp = validDayPlaces(profile.dayPlaces);
-  const save = async (next: DayPlace[]) => {
-    // Le lieu général suit le lieu dominant (salle ou maison) ; « [] » = revenir à un seul lieu.
+  const presets = presetsOf(profile);
+  const save = async (next: DayPlace[], dayPresets: (string | null)[] = []) => {
+    // Le lieu général suit le lieu dominant (salle ou maison) ; « [] » = revenir à un seul lieu. Raccourci : les préréglages perso des jours sont retirés.
     const dom = dominantPlace(next.length === 7 ? next : null);
-    onChange(await update('profile', profile.id, { dayPlaces: next, ...(dom === 'salle' ? { place: 'salle' as const } : dom === 'maison' ? { place: 'maison' as const } : {}) }));
+    onChange(await update('profile', profile.id, { dayPlaces: next, dayPresets, ...(dom === 'salle' ? { place: 'salle' as const } : dom === 'maison' ? { place: 'maison' as const } : {}) }));
   };
+  const choose = async (day: number, choice: string) => {
+    const patch = setDayChoice(profile, day, choice);
+    if (patch.dayPlaces) await save(patch.dayPlaces, patch.dayPresets ?? []);
+  };
+  const common = resolveEquipment(profile, { tags: [], disabledImplicit: [] }).common;
   const start = () => save(profile.place === 'salle' ? PLACE_PRESETS.toutSalle : PLACE_PRESETS.toutMaison);
   return (
     <div class="card" role="group" aria-label={DAY_PLACE_TEXT.title}>
@@ -56,13 +64,24 @@ export function DayPlacesCard({ profile, onChange }: { profile: Profile; onChang
           {WEEKDAYS.map((w) => (
             <div key={w.index} class="dayplace-row">
               <p class="dayplace-day">{w.long}</p>
-              <div class="segmented" role="group" aria-label={`Lieu du ${w.long}`}>
-                {DAY_PLACE_CHOICES.map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={dp[w.index] === value} onClick={() => save(dp.map((x, i) => (i === w.index ? value : x)))}>{label}</button>
-                ))}
-              </div>
+              {presets.length ? (
+                // Avec des lieux perso : une liste déroulante par jour (4 boutons + les lieux ne tiennent pas sur 375 px).
+                <select class="field" aria-label={`Lieu du ${w.long}`} value={dayChoice(profile, w.index) ?? ''} onChange={(e) => choose(w.index, e.currentTarget.value)}>
+                  {DAY_PLACE_CHOICES.slice(0, 2).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  {presets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  {DAY_PLACE_CHOICES.slice(2).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              ) : (
+                <div class="segmented" role="group" aria-label={`Lieu du ${w.long}`}>
+                  {DAY_PLACE_CHOICES.map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={dp[w.index] === value} onClick={() => choose(w.index, value)}>{label}</button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
+          {common.maison.length > 0 && <p class="dim small">{DAY_PLACE_TEXT.common('maison', common.maison)}</p>}
+          {common.salle.length > 0 && <p class="dim small">{DAY_PLACE_TEXT.common('salle', common.salle)}</p>}
           <p class="dim small">{DAY_PLACE_TEXT.tip}</p>
           <button type="button" class="btn" onClick={() => save([])}>{DAY_PLACE_TEXT.back}</button>
         </>

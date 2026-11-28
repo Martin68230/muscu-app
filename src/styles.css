@@ -818,3 +818,8 @@ details.card.nut-details > summary { font-size: 1.0625rem; }
 .pain-row::before { content: ''; position: absolute; left: 2px; top: calc(11px + .7em - 3.5px); width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; opacity: .5; }
 .pain-yes::before { background: currentColor; opacity: .8; }
 .pain-date { font-weight: 600; }
+/* Mes lieux (préréglages, 28/11/2026) : nom + bouton Modifier sur une ligne, le bouton garde 44 px. */
+.preset-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.preset-row .preset-name { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.preset-row .btn { width: auto; flex: none; margin: 0; }
+.dayplace-row select.field { margin-top: 0; }

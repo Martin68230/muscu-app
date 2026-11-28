@@ -1,6 +1,7 @@
 // Programme actif et séance du jour (F5). Appelle le générateur v1 (pur), enregistre le résultat dans la table `programs`
 // (un seul programme actif) et le régénère seulement quand les entrées changent (empreinte `inputsHash`).
 import { list, create, update, get, softDelete, listTrusted } from '../data/repo';
+import { resolveEquipment } from '../data/place-presets';
 import type { Injury, PlannedExercise, Program, ProgramDay, SetLog, WorkoutSession, NewRow } from '../data/model';
 import { BLOCK_WEEKS, ISOLATION, LIGHT_SPLIT_MAX_FORCE, MIN_GAP_DAYS } from '../generator/config';
 import { conflicts, generateProgram, isCardioDay, toLightDays, toProgramDays } from '../generator';
@@ -105,6 +106,8 @@ export async function loadGeneratorInput(fiches: Fiche[]): Promise<LoadedInput |
   const [profile] = await list('profile');
   const [equipment] = await list('equipment');
   if (!profile || !equipment) return null;
+  // Préréglages de lieu (28/11/2026) : résolus en matériel maison / salle déjà lu par le générateur (matériel commun si plusieurs lieux de même nature).
+  const eqR = resolveEquipment(profile, equipment);
   const [injuries, goals, sets, sessions] = await Promise.all([list('injuries'), list('goals'), listTrusted('sets'), listTrusted('sessions')]);
   const input: GeneratorInput = {
     profile: {
@@ -123,12 +126,12 @@ export async function loadGeneratorInput(fiches: Fiche[]): Promise<LoadedInput |
     },
     equipment: {
       preset: equipment.preset,
-      tags: equipment.tags,
-      disabledImplicit: equipment.disabledImplicit,
+      tags: eqR.tags,
+      disabledImplicit: eqR.disabledImplicit,
       dumbbellWeightsKg: equipment.dumbbellWeightsKg,
       kettlebellWeightsKg: equipment.kettlebellWeightsKg,
       platesKg: equipment.platesKg ?? [],
-      ...(equipment.gymOff?.length ? { gymOff: equipment.gymOff } : {}),
+      ...(eqR.gymOff?.length ? { gymOff: eqR.gymOff } : {}),
     },
     injuries: injuries.map((i) => ({ zone: i.zone, level: i.level, active: i.active, deletedAt: i.deletedAt, afterShock: i.afterShock, updatedAt: i.updatedAt })),
     goals: goals.map((g) => ({ goalKey: g.goalKey, rank: g.rank })),
