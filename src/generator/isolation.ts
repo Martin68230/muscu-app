@@ -2,7 +2,7 @@
 // `iso_mollets` ajoutés APRÈS tous les autres (piliers, noyau, accessoires), seulement s'il reste du temps, jamais au-delà du plafond
 // d'emplacements, coupés en premier (ils ne sont ajoutés qu'à la fin). Valeurs : ISOLATION (config.ts), NON SOURCÉ.
 import { ISOLATION } from './config';
-import { levelIdx, type Ctx } from './context';
+import { isChargeable, levelIdx, type Ctx } from './context';
 import { buildExercise } from './dose';
 import { resolveFiche } from './safety';
 import type { Fiche, GenExercise, GenProgram } from './types';
@@ -72,7 +72,17 @@ export function isoExercise(
     };
     return [...l].sort((a, b) => g(a) - g(b));
   };
-  for (const f of gymFirst([...turned.filter((x) => !wu.has(x.id)), ...turned.filter((x) => wu.has(x.id))])) {
+  // Push B (28/11/2026, avis coach) : à fraîcheur égale dans la semaine, la fiche dont la variante retenue porte une charge externe réglable (haltères, barre,
+  // machine, poulie) passe avant celle à l'élastique ou au poids du corps (ex. kickback aux haltères avant l'extension à l'élastique quand les haltères sont là).
+  const loadedFirst = (l: Fiche[]): Fiche[] => {
+    if (ctx.zones.length || ctx.pregnant || ctx.postPartum) return l; // lecture prudente (relecteur) : comme chooseVariant, aucune préférence de charge avec une zone déclarée
+    const g = (x: Fiche): number => {
+      const c = resolveFiche(x, ctx).candidates.find((k) => k.fiche.id === x.id && !k.replaces);
+      return c && isChargeable(c.variant) ? 0 : 1;
+    };
+    return [...l].sort((a, b) => g(a) - g(b));
+  };
+  for (const f of gymFirst([...loadedFirst(turned.filter((x) => !wu.has(x.id))), ...loadedFirst(turned.filter((x) => wu.has(x.id)))])) {
     const cand = resolveFiche(f, ctx).candidates.find((c) => c.fiche.id === f.id && !c.replaces);
     if (!cand) continue;
     const ex = buildExercise(cand, def.slot, 'a', ctx);

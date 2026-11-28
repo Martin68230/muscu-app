@@ -46,6 +46,15 @@ export function isTwinOfUsed(f: Fiche, used: ReadonlySet<string>, ctx: Pick<Ctx,
 const PULL_ACCESSORY: SchemaReq = {
   schema: 'tirage_h', required: ['deltoides_posterieurs', 'biceps', 'avant_bras', 'trapezes'], strict: true, excludedPrincipal: ['grand_dorsal'],
 };
+/**
+ * Push B (28/11/2026, avis coach) : dans une séance PUSH, l'accessoire du plan vertical (poussee_3 en gabarit B, poussee_4 en gabarit A : un 2e
+ * développé d'épaules) cherche d'abord un exercice de triceps (poussée horizontale, triceps en principal, jamais les deltoïdes en principal) : une
+ * séance de poussée complète (pectoraux, épaules, triceps) sans 2e développé d'épaules, qui dépassait le plafond hebdomadaire protégé des
+ * épaules (20, inchangé) et laissait la séance à 2 ou 3 exercices. Le plan vertical reste le repli.
+ */
+const PUSH_TRICEPS: SchemaReq = { schema: 'poussee_h', required: ['triceps'], strict: true, excludedPrincipal: ['deltoides_anterieurs', 'deltoides_lateraux'] };
+/** Coach 28/11/2026 : dips au banc (épaule en extension forcée) jamais pris par cet accessoire triceps (lecture prudente de « en dernier, exclus si une case épaule »). */
+const PUSH_TRICEPS_EXCLUDED: readonly string[] = ['dips-banc-triceps'];
 interface SlotDef {
   /** Repli a : schémas du même plan, dans l'ordre de préférence. */
   a: SchemaReq[];
@@ -235,6 +244,7 @@ export function rankSlot(slot: SlotKey, st: SessionState, used: Set<string>, ctx
   // Salle, famille muscle (25/11/2026, décision du chef de projet, option A) : l'emplacement poussee_2 d'une séance HAUT / PUSH de gabarit A (1re poussée horizontale) reste en poussée horizontale
   // (développé couché / incliné, chest press) : le développé d'épaules en poussee_2 consommait le plafond hebdomadaire des épaules (protégé) et les pectoraux restaient sous le plancher de 9 séries.
   if (slot === 'poussee_2' && ctx.place === 'salle' && ctx.family === 'muscle' && ctx.level !== 'debutant' && !ctx.pregnant && ['HAUT', 'PUSH'].includes(typeOf(st.label)) && templateOf(st.label) === 'A' && st.placedSchema.poussee_1 === 'poussee_h') def = { ...def, a: [req('poussee_h')] };
+  if ((slot === 'poussee_3' || slot === 'poussee_4') && typeOf(st.label) === 'PUSH' && def.a[0]?.schema === 'poussee_v') def = { ...def, a: [PUSH_TRICEPS, ...def.a] };
   const schemas = new Map<string, { tierFull: Tier; tierSub: Tier; r: SchemaReq; rank: number }>();
   def.a.forEach((r, i) => schemas.set(r.schema, { tierFull: 'a', tierSub: 'c', r, rank: i }));
   if (def.allowB) def.b.forEach((r, i) => !schemas.has(r.schema) && schemas.set(r.schema, { tierFull: 'b', tierSub: 'd', r, rank: i }));
@@ -255,6 +265,7 @@ export function rankSlot(slot: SlotKey, st: SessionState, used: Set<string>, ctx
       // jambes_2 / fonctionnel : un schéma sans muscle exigé ne peut pas être « substitut »
       const full = isPleine(c.fiche, s.r);
       if (!full && (!def.allowSubst || s.r.strict)) continue;
+      if (s.r === PUSH_TRICEPS && PUSH_TRICEPS_EXCLUDED.includes(c.fiche.id)) continue;
       const tier = full ? s.tierFull : s.tierSub;
       const r: Ranked = { cand: c, tier, key: [tierRank(tier), ...rankKey(c, slot, s.rank, ctx)] };
       const prev = best.get(c.fiche.id);
