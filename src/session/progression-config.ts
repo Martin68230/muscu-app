@@ -115,6 +115,10 @@ export const CALIBRATION_JUMP = {
   // exercice et par séance d'étalonnage. NON SOURCÉ.
   cleanSetsToRaise: 2,
   maxRaisesPerSession: 1,
+  // knowledge/load-calibration.md « Série nettement trop légère » (coach 28/11/2026, PROVISOIRE) : réserve 4+ et répétitions >= haut + 3 ->
+  // hausse dès la série suivante, sans attendre la 2e série propre ; au plus 2 hausses ainsi par exercice et par séance (techniques lourds : 1).
+  tooLightExtraReps: 3, // PROVISOIRE (choix de conception, plus prudent que l'APRE de Mann 2010)
+  tooLightMaxRaises: 2, // PROVISOIRE
   heavyTechnicalFiches: [
     ...TECHNICAL_CAP_FICHES, 'souleve-de-terre-sac', 'developpe-couche-barre', 'developpe-couche-prise-serree-barre', 'developpe-incline-barre',
   ] as readonly string[],
