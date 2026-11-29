@@ -42,6 +42,16 @@ export type InjuryZone = 'cou' | 'epaule' | 'coude' | 'poignet' | 'dos' | 'hanch
 export type TrainingPlace = 'maison' | 'salle';
 /** Lieu d'un jour de la semaine (choix par jour, 24/11/2026) : salle, maison, dehors, ou repos (aucune séance ce jour-là). */
 export type DayPlace = 'salle' | 'maison' | 'dehors' | 'repos';
+/**
+ * Préréglage de lieu créé par la personne (28/11/2026) : « Chez Paul », « Salle du boulot »… Nature « maison » ou « salle » (règle 23 liée à la
+ * nature, avis kiné du 28/11/2026) ; `tags` = tout le matériel coché (n'importe quelle étiquette, machines comprises). Privé, local, jamais partagé.
+ */
+export interface PlacePreset {
+  id: string;
+  name: string;
+  kind: 'maison' | 'salle';
+  tags: string[];
+}
 /** Réglage facultatif, privé, jamais partagé (ce n'est pas un ShareDataType). null = pas renseigné, traité comme « non ». */
 export type PregnancyStatus = 'non' | 'enceinte' | 'post_partum';
 /** Objectif principal (table `goals`, rang 1) : clés de la famille v1 (generateur-v1.md §1.3). */
@@ -81,6 +91,10 @@ export interface Profile extends SyncFields {
    * aucun changement de comportement). « repos » s'ajoute aux jours impossibles.
    */
   dayPlaces?: DayPlace[];
+  /** Préréglages de lieu créés par la personne (en plus de « Maison » et « Salle »). Absent = aucun. */
+  placePresets?: PlacePreset[];
+  /** Préréglage choisi pour chaque jour (id de placePresets, ou null = lieu de base de dayPlaces). Absent = aucun préréglage perso. */
+  dayPresets?: (string | null)[];
   /** Privé, jamais partagé, jamais envoyé à l'IA sans choix explicite. */
   pregnancy?: PregnancyStatus | null;
   /** Date de fin du parcours « profil en cartes » ; null = à faire (l'Accueil propose « Créer mon programme »). */
