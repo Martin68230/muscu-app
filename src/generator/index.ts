@@ -36,7 +36,7 @@ import type {
 import { cooldown, e3Sets, generalWarmup, lightMobility, mobilityWarmup } from './warmup';
 import { familyOf, fillWeekVariety, VAR_MAX_PER_FAMILY_WEEK } from './variety';
 import { mergeRotation } from './rotation';
-import { addCal11 } from './cal11';
+import { addCal11, cal11Profile } from './cal11';
 import { addCalfGuarantee } from './calves';
 import { capCoreWeek } from './core-cap';
 import { addComplements } from './complements';
@@ -956,6 +956,9 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
           // Lecture de `dev` : biceps et deltoïdes latéraux dans une séance du haut (ou corps entier), mollets dans une séance du bas (ou corps entier).
           const t = typeOf(s.label);
           if (!isoSlotFitsType(def.slot, t)) continue;
+          // Push B (28/11/2026) : profil protégé (plafonds relevés coupés), séance PUSH / HAUT : l'isolation triceps ne prend pas la place des compléments
+          // de prévention de l'épaule CAL-11 (kiné) ; le triceps reste travaillé par l'accessoire poussee_3 / poussee_4 (PUSH_TRICEPS, slots.ts).
+          if (def.slot === 'iso_triceps' && cal11Profile(ctx) && !raisedCaps(ctx)) continue;
           if (estimerDuree(s) >= budgetS - TIME.addIfUnderMarginSec) break;
           // D34 (PV3-VAR-2, 4) : fiches des autres séances en dernier ; rotation sur deux jeux (k = séances où ce groupe peut aller, borné par 4 séries / semaine).
           const isoK = Math.min(
@@ -989,6 +992,7 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
         for (const def of (orderedBy.get(s) ?? []).filter((d) => isoSlotFitsType(d.slot, t))) {
           if (done) break;
           if ((weekSets.get(def.slot) ?? 0) + ISOLATION.setsPerExercise > ISOLATION.maxSetsPerGroupWeek) continue;
+          if (def.slot === 'iso_triceps' && cal11Profile(ctx) && !raisedCaps(ctx)) continue; // Push B (28/11/2026) : comme l'ajout ci-dessus
           const weekUsed = new Set(kept.filter((x) => x !== s).flatMap((x) => x.exercises.map((e) => e.ficheId)));
           const isoK = Math.min(kept.filter((x) => isoSlotFitsType(def.slot, typeOf(x.label))).length, Math.floor(ISOLATION.maxSetsPerGroupWeek / ISOLATION.setsPerExercise));
           for (const v of victims) {

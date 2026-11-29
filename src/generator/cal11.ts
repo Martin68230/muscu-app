@@ -77,8 +77,9 @@ const isCore = (e: GenExercise, ctx: Ctx) => {
 };
 
 /** Profils exclus : débutant, grossesse, post-partum, reprise, semaine allégée. */
-export const cal11Allowed = (ctx: Ctx): boolean =>
-  CAL11.enabled && ctx.level !== 'debutant' && !ctx.pregnant && !ctx.postPartum && !ctx.repriseActive && !ctx.lightWeek;
+export const cal11Profile = (ctx: Ctx): boolean =>
+  ctx.level !== 'debutant' && !ctx.pregnant && !ctx.postPartum && !ctx.repriseActive && !ctx.lightWeek;
+export const cal11Allowed = (ctx: Ctx): boolean => CAL11.enabled && cal11Profile(ctx);
 
 /** Une ligne est fermée si la zone liée est gênée (niveau >= 1) ou a eu une douleur récente. */
 const rowOpen = (r: Row, ctx: Ctx) => levelOf(ctx, r.link) < 1 && !ctx.recentPainZones.has(r.link);

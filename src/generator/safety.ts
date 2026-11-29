@@ -153,6 +153,19 @@ export function chooseVariant(f: Fiche, list: FicheVariant[], ctx: Ctx, capped: 
   const hist = historyVariant(list, ctx);
   if (hist) return hist;
   if ((capped || ctx.pregnant) && CAPPED_LOWEST_START) return lowestVariant(f, list, ctx);
+  const v = chooseByEchelon(f, list, ctx);
+  // Push B (28/11/2026, avis coach, relecteur) : familles force / muscle, fiche de force, hors plafond, grossesse, post-partum et toute zone déclarée
+  // (lecture prudente : une case « adapter » garde sa variante sans charge) : une variante à charge réglable (CHARGEABLE_TAGS : haltères, barre, kettlebell,
+  // machine, poulie, sac à dos, bidons) passe avant une variante sans charge réglable (élastique, poids du corps) quand le matériel est là,
+  // jamais à un échelon plus haut que celui retenu (jamais plus difficile) : la plus haute des variantes chargeables d'échelon <= celui retenu.
+  if ((ctx.family === 'force' || ctx.family === 'muscle') && f.type === 'force' && !ctx.pregnant && !ctx.postPartum && !ctx.zones.length && !isChargeable(v)) {
+    const loaded = list.filter((x) => isChargeable(x) && x.echelon <= v.echelon);
+    if (loaded.length) return pickAtHighest(f, loaded, ctx);
+  }
+  return v;
+}
+
+function chooseByEchelon(f: Fiche, list: FicheVariant[], ctx: Ctx): FicheVariant {
   const echelons = [...new Set(list.map((v) => v.echelon))].sort((a, b) => a - b);
   if (ctx.level === 'debutant') return pickAt(f, list, echelons[0], ctx);
   const hi = echelons[echelons.length - 1];
