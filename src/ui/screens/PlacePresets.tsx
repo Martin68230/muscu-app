@@ -16,7 +16,8 @@ export const PRESET_TEXT = {
   kindGym: 'Une salle',
   kindHomeHint: 'Maison : les exercices techniques (matériel spécialisé) ne sont jamais proposés, même avec des machines.',
   kindGymHint: 'Salle : mêmes règles que ta salle, avec seulement le matériel coché.',
-  machinesHome: 'Machines et poulies d’un lieu « maison » : enregistrées, pas encore proposées dans le programme (prochaine mise à jour).',
+  // knowledge/machines-etiquettes.md §6 (kine, 28/11/2026, PROVISOIRE).
+  machinesHome: 'Machine ou poulie à la maison : vérifie que l’appareil est stable et que le câble et les réglages sont en bon état. Seul, garde 2 répétitions en réserve, pas d’échec.',
   save: 'Enregistrer',
   cancel: 'Annuler',
   edit: 'Modifier',
