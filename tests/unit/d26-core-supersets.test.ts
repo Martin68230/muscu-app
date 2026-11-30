@@ -218,9 +218,11 @@ describe('T-D26-07 à 12 : supersets (SUP-0 à SUP-6)', () => {
     expect(n).toBeGreaterThan(0); // au moins une paire (PR-C ou PR-F) ; une salle sans paire n'est pas une erreur
   });
 
-  it('T-D26-10 / 11a : aucune paire pour un débutant (PR-A) ni en grossesse (PR-G)', () => {
-    for (const days of [2, 3]) for (const dur of [20, 30, 45, 60]) expect(pairsOf(prog(PR.A({ days, dur })))).toEqual([]);
-    expect(pairsOf(prog(withTags(PR.A({ dur: 60 }), ['elastique', 'halteres', 'banc'])))).toEqual([]);
+  it('T-D26-10 / 11a : débutant (PR-A) : paires sûres seulement (SUP-12) ; grossesse (PR-G) : aucune paire', () => {
+    // SUP-12 (30/11/2026, décision de l'utilisateur) : débutant : paires du haut du corps seulement, repos >= 90 s, matériel simple (supersets-sup11.test.ts).
+    const safe = (p: GenProgram) => pairsOf(p).every(([a, b]) => [a, b].every((e) => e.backLoaded === false && e.restSec >= 90 && !['jambes_2', 'tronc'].includes(e.slot)));
+    for (const days of [2, 3]) for (const dur of [20, 30, 45, 60]) expect(safe(prog(PR.A({ days, dur })))).toBe(true);
+    expect(safe(prog(withTags(PR.A({ dur: 60 }), ['elastique', 'halteres', 'banc'])))).toBe(true);
     expect(pairsOf(prog(PR.G()))).toEqual([]);
     expect(pairsOf(prog(PR.G('intermediaire')))).toEqual([]);
   });

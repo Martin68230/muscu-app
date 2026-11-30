@@ -115,7 +115,8 @@ describe('Cas 1 : jambes, volley, élastique + chaise, 30 min, modérée (interm
     const h = ok(fast, req({ zone: 'haut', sport: null, durationMin: 45 }), { veilleMuscles: [] });
     invariants(fast, req({ zone: 'haut', sport: null, durationMin: 45 }), h);
     const deb = ok(home({ options: { gagnerDuTemps: true }, level: 'debutant' }), req({ zone: 'haut', sport: null, durationMin: 45 }), { veilleMuscles: [] });
-    expect(deb.exercises.every((e) => !e.supersetGroup)).toBe(true); // SUP-4 : aucun superset pour un débutant
+    // SUP-12 (30/11/2026) : débutant : paires permises seulement sur des exercices simples et stables, repos >= 90 s.
+    expect(deb.exercises.filter((e) => e.supersetGroup).every((e) => e.backLoaded === false && e.restSec >= 90)).toBe(true);
   });
   it('déterministe : deux appels, même séance', () => {
     expect(ok(input, req())).toEqual(s);

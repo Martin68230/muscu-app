@@ -798,7 +798,6 @@ export const PAIR_CALF_VARIANT_IDS: readonly string[] = [
   'releve-mollets-mur', 'releve-mollets-marche', 'releve-mollets-assis-chaise', 'releve-mollets-assis-haltere', 'releve-mollets-assis-une-jambe',
   'marche-talons', 'marche-pointes', 'marche-pointes-talons-enchainees',
 ];
-/** SUP-11 point 5 : muscles de la prise ; une paire où les deux exercices les sollicitent est refusée. NON SOURCÉ (coach). */
 /** P6, P10 (kine, relecteur) : deltoïde postérieur admis en paire : poitrine appuyée, machine / poulie, tirage vers le visage debout ; jamais buste penché sans appui (oiseau à l'élastique exclu : ses variantes sont penchées). NON SOURCÉ. */
 export const PAIR_REAR_DELT_IDS: readonly string[] = ['oiseau-banc-incline', 'oiseau-machine-poulie', 'face-pull-elastique', 'tirage-visage-elastique-barre', 'oiseau-halteres'];
 /** Variantes de `oiseau-halteres` admises (poitrine appuyée seulement). */
@@ -809,7 +808,14 @@ export const PAIR_TRICEPS_EXCLUDED_VARIANTS: readonly string[] = ['extension-tri
 export const PAIR_HIGH_PULL_PREFIXES: readonly string[] = ['face-pull', 'tirage-visage', 'rowing-menton', 'tirage-haut'];
 /** P12 (kine) : matériel d'une posture instable, jamais enchaîné avec les mollets. NON SOURCÉ. */
 export const PAIR_UNSTABLE_TAGS: readonly string[] = ['ancrage_porte', 'sangles_suspension'];
-export const PAIR_GRIP_MUSCLES: readonly string[] = ['avant_bras', 'avant-bras'];
+/**
+ * SUP-12 (30/11/2026, décision de l'utilisateur) : paires ouvertes aux débutants, exercices simples, stables et guidés seulement :
+ * matériel de cette liste (haltères seulement en isolation bras), ligne dos « garder », aucune zone déclarée, repos de paire >= 90 s (kine).
+ * Règle 23 inchangée (le générateur ne donne jamais d'exercice technique à un débutant). NON SOURCÉ.
+ */
+export const PAIR_BEGINNER_TAGS: readonly string[] = ['poids_du_corps', 'elastique', 'machine', 'poulie', 'tapis', 'chaise', 'mur', 'banc', 'marche_escalier', 'serviette', 'halteres'];
+export const PAIR_BEGINNER_DUMBBELL_SLOTS: readonly string[] = ['iso_biceps', 'iso_triceps'];
+export const SUPERSET_BEGINNER_MIN_REST_SEC = 90;
 /** SUP-6 : repos minimal d'une paire (s). NON SOURCÉ (prudence, fatigue interne plus élevée : S-SUP). */
 export const SUPERSET_MIN_REST_SEC = 60;
 /** SUP-0 point 2 / P3 : tags permis pour `jambes_2` en P3 (poids du corps ou élastique, plus les objets d'appui implicites). */
