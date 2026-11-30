@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { completeSet, currentView, NEUTRAL_CONTEXT, restTaken, skipRest, startSession, type EchelonInfo, type EngineContext } from '../../src/session/engine';
 import { proposeProgression } from '../../src/session/history';
+import { echelonCalibrationStep } from '../../src/session/progression';
 import { validateRow } from '../../src/data/validate';
 import { day, ex as sex } from './session-helpers';
 import { at, ex, M, perfect, session, sets } from './progression-helpers';
@@ -54,6 +55,33 @@ describe('étalonnage des échelons (V-ETAL-E)', () => {
     const r = first(ctxOf(null, { isCalibration: () => false }), 12, 2);
     expect(r.entry.echelon).toBeNull();
     expect(r.echelonChange).toBeNull();
+  });
+});
+
+describe('sans charge : beaucoup de répétitions (17 sur 5-10, réserve 4+)', () => {
+  const base = { reps: 17, rir: 4, repsMin: 5, repsMax: 10, rirTarget: 2, echelon: 3, up: { echelon: 4, variantId: 'p4' }, down: { echelon: 2, variantId: 'p2' }, canRaise: true };
+  it('monte d’un seul échelon, jamais plus', () => {
+    expect(echelonCalibrationStep(base)).toEqual({ action: 'hausse', echelon: 4, variantId: 'p4' });
+    expect(echelonCalibrationStep({ ...base, reps: 40 }).echelon).toBe(4);
+  });
+  it('plafond, grossesse, gel (canRaise false) ou pas d’échelon supérieur permis (niveau, matériel, dernier échelon) : garder, avec le signal « sommet »', () => {
+    expect(echelonCalibrationStep({ ...base, canRaise: false })).toEqual({ action: 'garder', echelon: 3, variantId: null, top: true });
+    expect(echelonCalibrationStep({ ...base, up: null })).toEqual({ action: 'garder', echelon: 3, variantId: null, top: true });
+    expect(echelonCalibrationStep({ ...base, reps: 8 }).top).toBeUndefined(); // série normale : pas de message « sommet »
+  });
+  it('dans le moteur : douleur = arrêt, pas de montée ; grossesse, capped, dernier échelon : garder et message sommet', () => {
+    const d = day([ex(3, { repsMin: 5, repsMax: 10, rirTarget: 2 })]);
+    const go = (ctx: EngineContext, o: { pain?: boolean } = {}) => completeSet(d, startSession(d, 0), { reps: 17, rir: 4, ...o }, ctx, 1000);
+    expect(go(ctxOf(info())).echelonChange).toMatchObject({ from: 3, to: 4 });
+    const hurt = go(ctxOf(info()), { pain: true });
+    expect(hurt.echelonChange).toBeNull();
+    expect(hurt.state.painExercises).toContain(0);
+    for (const ctx of [ctxOf(info({ up: null })), ctxOf(info(), { pregnant: true }), ctxOf(info({ noRaise: true })), ctxOf(info({ ceiling: 3 }))]) {
+      const r = go(ctx);
+      expect(r.echelonChange).toBeNull();
+      expect(r.suggestion?.action).toBe('garder');
+      expect(r.echelonTop).toBe(true);
+    }
   });
 });
 

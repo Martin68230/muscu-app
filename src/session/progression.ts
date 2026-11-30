@@ -318,6 +318,8 @@ export interface EchelonCalStep {
   action: 'hausse' | 'baisse' | 'garder';
   echelon: number;
   variantId: string | null;
+  /** Série assez facile pour monter (mêmes seuils), mais montée bloquée (pas d’échelon supérieur permis, plafond, grossesse…). */
+  top?: boolean;
 }
 
 /** §2 point 2 : mêmes seuils que `nextCalibrationStep` ; au plus un échelon, jamais de saut (V-ETAL-E (a)(b)). */
@@ -329,7 +331,12 @@ export function echelonCalibrationStep(i: EchelonCalInput): EchelonCalStep {
   });
   if (s.action === 'hausse' && s.echelon === i.echelon + 1 && i.up) return { action: 'hausse', echelon: i.up.echelon, variantId: i.up.variantId };
   if (s.action === 'baisse' && s.echelon === i.echelon - 1 && i.down) return { action: 'baisse', echelon: i.down.echelon, variantId: i.down.variantId };
-  return { action: 'garder', echelon: i.echelon, variantId: null };
+  // Mêmes seuils sans aucun blocage : la série aurait mérité une montée (message « version la plus difficile prévue »).
+  const easy = nextCalibrationStep({
+    rir: i.rir, reps: i.reps, repsMin: i.repsMin, repsMax: i.repsMax, rirTarget: i.rirTarget,
+    capped: false, pain: false, loadKg: null, availableLoadsKg: [], echelon: i.echelon, availableEchelons: [i.echelon, i.echelon + 1],
+  }).action === 'hausse';
+  return { action: 'garder', echelon: i.echelon, variantId: null, ...(easy ? { top: true } : {}) };
 }
 
 /**

@@ -267,6 +267,8 @@ export interface SetResult {
   dropLimit?: boolean;
   /** Étalonnage : série propre, la charge est gardée seulement en attendant une 2e série propre (texte « on montera »). */
   waitClean?: boolean;
+  /** Étalonnage sans charge : série très facile mais aucun échelon supérieur permis (dernier échelon, niveau, matériel, plafond…). */
+  echelonTop?: boolean;
 }
 
 // ----- Aides -----
@@ -407,6 +409,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
   let pairPain: PairPain | null = null;
   let dropLimit = false;
   let waitClean = false;
+  let echelonTop = false;
   if (pain) {
     // R4 : l'exercice s'arrête, séries restantes annulées, charge gelée, pas de repos.
     next.skipped.push(st.exercise);
@@ -436,6 +439,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
               echelon: curEchelon, up: info.up, down: info.down, canRaise,
             });
             suggestion = { action: step.action, loadKg: null, echelon: step.echelon };
+            echelonTop = step.top === true;
             if (step.action !== 'garder' && step.variantId) {
               next.echelonSwitches[st.exercise] = { echelon: step.echelon, variantId: step.variantId, from: curEchelon };
               echelonChange = { exercise: st.exercise, from: curEchelon, to: step.echelon, variantId: step.variantId };
@@ -522,7 +526,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
     next.phase = 'fin';
     next.rest = null;
   }
-  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}) };
+  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}), ...(echelonTop ? { echelonTop } : {}) };
 }
 
 /** « Ça fait mal » : même effet que `completeSet({pain: true})`. La série en cours est enregistrée avec pain = true. */
