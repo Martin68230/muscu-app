@@ -199,3 +199,22 @@ export function withProgression(patch: { [K in keyof ProgressionConfig]?: Partia
   for (const k of Object.keys(patch) as (keyof ProgressionConfig)[]) Object.assign(out[k], patch[k]);
   return out;
 }
+
+/**
+ * knowledge/intensification-au-sommet.md (coach 30/11/2026, PROVISOIRE, suggestion seulement) : au sommet (plus de cran ni d'échelon
+ * supérieur), séries au haut de la fourchette ou au-dessus à réserve 4+ (INT-14) -> l'app PROPOSE une technique au choix, jamais imposée.
+ * `minRir` : INT-14 (« 4+ »). `dropMinRatio` / `dropMaxRatio` : INT-10, cran inférieur entre 10 % et 40 % plus léger (NON SOURCÉ ; S1 :
+ * baisses habituelles de 20-25 %). `dropTags` : INT-9, matériel où la série dégressive est proposée (liste de conception, à valider `kine`).
+ */
+export const INTENSIFY = {
+  minRir: 4, // PROVISOIRE (INT-14)
+  dropMinRatio: 0.6, // NON SOURCÉ (INT-10 : au plus 40 % plus léger)
+  dropMaxRatio: 0.9, // NON SOURCÉ (INT-10 : au moins 10 % plus léger)
+  dropTags: ['machine', 'machines', 'poulie', 'halteres', 'elastique'] as readonly string[], // INT-9, NON SOURCÉ
+  /** INT-9 : jamais de dégressive (barre libre, traction, suspension) ; INT-2 : pas de pause sous une barre chargée sur le dos. */
+  noDropTags: ['barre', 'barre_ez', 'disques', 'barre_traction', 'barres_dips', 'sangles_suspension', 'anneaux'] as readonly string[], // NON SOURCÉ
+  /** [kine 30/11/2026] poids libres : pas de dégressive au-dessus de la tête, en charnière, squat, fente ni rowing penché (fatigue en fin de série). NON SOURCÉ. */
+  freeWeightTags: ['halteres', 'kettlebell'] as readonly string[],
+  noDropFreeSchemas: ['poussee_v', 'charniere', 'squat', 'fente', 'tirage_h'] as readonly string[], // NON SOURCÉ
+  noPauseTags: ['barre', 'disques'] as readonly string[], // NON SOURCÉ
+} as const;

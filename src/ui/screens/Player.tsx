@@ -7,6 +7,7 @@ import { list, listTrusted } from '../../data/repo';
 import { ZONE_LABEL } from '../../data/labels';
 import type { SetInput } from '../../session/engine';
 import { curveSeries } from '../../session/history-view';
+import { INTENS_TEXT, intensifyOptions, type IntensKind, type IntensOption } from '../../session/intensification';
 import { gentlerAlternative, lastTime, lastTimeEchelon, painCheck, proposeProgression, withoutCreatedSets } from '../../session/history';
 import {
   C4_STOP_SIGNS, C4_STOP_TEXT, C4_TITLE, C4_URGENT_SIGNS, DROP_LIMIT_TEXT, ECHELON_TEXT, G6_SIGNS, G6_STOP_TEXT, G6_TITLE, G6_URGENT_TEXT, loadLessText, loadMoreText,
@@ -124,7 +125,9 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [ficheOpen, setFicheOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [suggestion, setSuggestion] = useState<{ exercise: number; text: string } | null>(null);
+  const [suggestion, setSuggestion] = useState<{ exercise: number; text: string; options?: IntensOption[] } | null>(null);
+  // intensification-au-sommet.md : technique choisie par la personne (affichage seulement, rien n'est enregistré ni appliqué).
+  const [picked, setPicked] = useState<{ exercise: number; kind: IntensKind } | null>(null);
   const [formRaw, setFormRaw] = useState<Form | null>(null);
   const [zone, setZone] = useState<InjuryZone | 'inconnu' | null>(null);
   const [painInfo, setPainInfo] = useState<PainInfo | null>(null);
@@ -359,6 +362,9 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
       } else if (s && s.loadKg !== null && input.loadKg != null && s.loadKg !== input.loadKg) {
         const d = Math.abs(s.loadKg - input.loadKg);
         setSuggestion({ exercise: r.entry.exercise, text: s.loadKg > input.loadKg ? loadMoreText(d) : loadLessText(d) });
+      } else if (s && s.action === 'garder' && r.loadTop && inSessionOptions(r.entry.exercise).length) {
+        // INT-14 / INT-15 : au sommet pendant l'étalonnage, techniques au choix pour les séries restantes (jamais de dégressive la 1re fois).
+        setSuggestion({ exercise: r.entry.exercise, text: r.echelonTop ? INTENS_TEXT.titleVersion : INTENS_TEXT.title, options: inSessionOptions(r.entry.exercise) });
       } else if (s && s.action === 'garder') {
         const sansCharge = s.loadKg === null && s.echelon !== null;
         const text = r.echelonTop ? PROGRESSION_TEXT.sommetVersion : r.waitClean ? PROGRESSION_TEXT.attenteSerie : sansCharge ? PROGRESSION_TEXT.garderVersionSeule : PROGRESSION_TEXT.garder;
@@ -366,6 +372,20 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
       }
       else setSuggestion(null);
     });
+
+  /** INT-15 : options pendant la séance (débutant exclu : 2 séances au sommet exigées, INT-14). */
+  function inSessionOptions(exIndex: number): IntensOption[] {
+    const e = day.exercises[exIndex];
+    if (!e) return [];
+    const a = data.adaptOf?.(e);
+    const level = a?.level ?? 'debutant';
+    // Relecteur 30/11 : jamais en grossesse / post-partum, sous gel de symptôme ou en reprise (gels déjà dans le moteur, revérifiés ici).
+    if (level === 'debutant' || data.pregnant || data.frozen || data.repriseActive || e.capped || e.reprise) return [];
+    return intensifyOptions({
+      level, movementId: e.movementId, schema: a?.ficheSchema, technical: !!a?.technical, adapted: e.adaptation != null, superset: !!e.supersetGroup, jump: !!e.jump,
+      tags: variantOf(all, e)?.tags ?? [], perSide: isPerSide(e), loadKg: null, loads: [], easierVersion: false, inSession: true,
+    });
+  }
 
   const recordPain = () =>
     act(async () => {
@@ -586,6 +606,8 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
   })();
   // D30 : cardio et séries de sauts : ni étalonnage ni progression de charge (durée et contacts fixés par le générateur ; avant D30, le texte d'étalonnage s'affichait à tort sur le cardio).
   const progLine = ex.role === 'cardio' ? null : suggestion && suggestion.exercise === v.exerciseIndex ? suggestion.text : v.setNumber === 1 && prog && !prog.echelonProposal ? prog.text : null;
+  const intensOpts = ex.role === 'cardio' ? undefined : suggestion && suggestion.exercise === v.exerciseIndex ? suggestion.options : prog?.intensify;
+  const pickedOpt = picked && picked.exercise === v.exerciseIndex ? intensOpts?.find((o) => o.kind === picked.kind) : undefined;
   const showLoad = !v.isWarmupSet && ex.unit !== 'sec' && (loadable || v.loadKg !== null);
   // D30 : séries de sauts : pas de question de réserve (on s'arrête au premier signe, 5.2bis condition 7).
   const sided = isPerSide(ex);
@@ -643,6 +665,16 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
         </p>
         {lastLine && !v.isWarmupSet && <p class="dim small">{lastLine}{recordLine ? ` · ${recordLine}` : ''}</p>}
         {progLine && !v.isWarmupSet && <p class="small prog-line">{progLine}</p>}
+        {progLine && !v.isWarmupSet && intensOpts && intensOpts.length > 0 && (
+          <div class="intens" role="group" aria-label="Options pour rendre l’exercice plus dur">
+            {intensOpts.map((o) => (
+              <button type="button" key={o.kind} class={pickedOpt?.kind === o.kind ? 'btn btn-primary' : 'btn btn-sec'} aria-pressed={pickedOpt?.kind === o.kind}
+                onClick={() => setPicked(pickedOpt?.kind === o.kind ? null : { exercise: v.exerciseIndex!, kind: o.kind })}>{o.label}</button>
+            ))}
+            {pickedOpt && <p class="small">{pickedOpt.text}</p>}
+            <p class="dim small">{INTENS_TEXT.note}</p>
+          </div>
+        )}
 
         <div class="stepper-pair">
         {showLoad && (
