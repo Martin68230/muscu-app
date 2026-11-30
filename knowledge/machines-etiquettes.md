@@ -25,3 +25,9 @@ Statut : choix d'affichage NON SOURCÉ (aucune valeur sportive).
 4. **Développé pectoraux à la machine (presse pectorale)** (machine guidée) : poussée horizontale guidée, adaptée au débutant en salle.
 5. **Extension et curl de jambes à la machine** (machine guidée, 2 fiches) : quadriceps et ischios en isolation légère ; puis, plus tard : développé épaules à la machine, curl et extension triceps à la poulie (dips lestés : seulement après avis `kine`).
 Chaque fiche : consigne réécrite en français, réglage du siège et de la goupille, lignes de zone (genou, épaule, dos), version `adapter` avec charge légère, mention « machine guidée / poulie » en étiquette. Source des pistes : structure-programmes.md §4 (P2) ; la liste ne vaut pas engagement.
+
+## 6. Machines dans un lieu « maison » (Mes lieux) — `kine`, 28/11/2026 — statut PROVISOIRE
+1. Un lieu perso de nature « maison » peut contenir `machine`, `poulie`, `machine_cardio` : ces étiquettes sont **ouvertes les jours de ce lieu seulement si elles sont cochées**, jamais en grossesse / post-partum (§2.4 inchangé). Raison : une machine guidée demande moins de technique que des poids libres.
+2. Règle 23 inchangée et liée à la **nature** du lieu : maison = matériel spécialisé / exercices techniques toujours interdits, même avec machines ; salle perso = comme la salle (interdit au débutant).
+3. Précaution affichée quand une machine ou une poulie est cochée dans un lieu maison : « Vérifie que l'appareil est stable et que le câble et les réglages sont en bon état. Seul, garde 2 répétitions en réserve, pas d'échec. »
+Source : aucune étude sur les machines à domicile ; extrapolation des recommandations ACSM (musculation) et des règles de sécurité habituelles (consensus d'experts). Contrôle `relecteur` : voir docs/decisions-prises.md (30/11/2026).

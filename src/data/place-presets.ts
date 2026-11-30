@@ -10,6 +10,7 @@ import { ownedTags } from './equipment-options';
 export const MAX_PLACE_PRESETS = 20;
 export const PLACE_NAME_MAX = 40;
 
+const MACHINES = ['machine', 'poulie', 'machine_cardio'];
 const ALL_TAGS: string[] = (tagsJson as { tags: { id: string }[] }).tags.map((t) => t.id);
 /** Toujours là, partout (non cochables) : comme les implicites non décochables du profil matériel. */
 const ALWAYS = ['poids_du_corps', 'mur', 'serviette', 'porte'];
@@ -84,6 +85,8 @@ export interface ResolvedEquipment {
   disabledImplicit: string[];
   /** Absent = salle de base inchangée. */
   gymOff?: string[];
+  /** Machines communes à tous les lieux « maison » de la semaine quand au moins un est perso ; absent sinon (générateur : homeMachines). */
+  homeMachines?: string[];
   /** Noms des lieux mis en commun quand une même nature a plusieurs lieux dans la semaine (affichage). */
   common: { maison: string[]; salle: string[] };
 }
@@ -114,6 +117,8 @@ export function resolveEquipment(p: PresetFields, eq: Eq): ResolvedEquipment {
     const h = intersect([...byKind.maison.values()].map((x) => x.set));
     out.tags = [...h].filter((t) => !IMPLICIT_TAGS.includes(t)).sort();
     out.disabledImplicit = IMPLICIT_TAGS.filter((t) => !h.has(t));
+    const m = MACHINES.filter((t) => h.has(t));
+    if (m.length) out.homeMachines = m;
   }
   if (d.some((x, i) => x && dp[i] === 'salle')) {
     const g = intersect([...byKind.salle.values()].map((x) => x.set));

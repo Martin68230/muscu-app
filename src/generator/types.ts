@@ -86,6 +86,8 @@ export interface GeneratorInput {
     platesKg?: number[];
     /** Matériel de salle décoché (lieu par jour) ; absent = salle complète. */
     gymOff?: string[];
+    /** Mes lieux : machines (MACHINE_TAGS) d'un lieu « maison » perso, utilisables les jours de maison (lieu par jour seulement). Absent = aucune. */
+    homeMachines?: string[];
   };
   injuries?: InjuryInput[];
   /** Objectifs classés ; le rang 1 décide (V-OBJ) ; `cardio` en rang 2 ou plus ajoute des blocs limités (B4). */

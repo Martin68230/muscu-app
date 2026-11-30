@@ -39,6 +39,7 @@ describe('préréglages de lieu : résolution', () => {
   it('tous les jours maison chez Paul : son matériel, machines comprises (données)', () => {
     const p = { dayPlaces: week, placePresets: [paul], dayPresets: ['p1', 'p1', null, null, 'p1', null, null] };
     expect(resolveEquipment(p, eq).tags).toEqual(['banc', 'halteres', 'poulie']);
+    expect(resolveEquipment(p, eq).homeMachines).toEqual(['poulie']); // ouvertes par le générateur les jours de maison
   });
   it('choisir, changer la nature, supprimer', () => {
     let p: Pick<Profile, 'dayPlaces' | 'placePresets' | 'dayPresets'> = { dayPlaces: week, placePresets: [paul] };

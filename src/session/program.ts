@@ -58,6 +58,8 @@ function canonical(input: GeneratorInput, fichesSig: string): unknown {
     equipment: [eq.preset, sortedStrs(eq.tags), sortedStrs(eq.disabledImplicit), sortedNums(eq.dumbbellWeightsKg), sortedNums(eq.kettlebellWeightsKg), sortedNums(eq.platesKg)],
     // Salle : matériel décoché (seulement s'il y en a ; les programmes existants ne sont pas régénérés pour rien).
     ...(eq.gymOff?.length ? { gymOff: sortedStrs(eq.gymOff) } : {}),
+    // Mes lieux : machines d'un lieu maison (seulement s'il y en a).
+    ...(eq.homeMachines?.length ? { homeMachines: sortedStrs(eq.homeMachines) } : {}),
     // CAL-11 : zones à douleur récente (7 jours, même passée) ; vide dans la plupart des cas, l'empreinte ne change alors que si l'ensemble change.
     ...(recentPainList(input).length ? { recentPain: recentPainList(input) } : {}),
     injuries: (input.injuries ?? [])
@@ -132,6 +134,7 @@ export async function loadGeneratorInput(fiches: Fiche[]): Promise<LoadedInput |
       kettlebellWeightsKg: equipment.kettlebellWeightsKg,
       platesKg: equipment.platesKg ?? [],
       ...(eqR.gymOff?.length ? { gymOff: eqR.gymOff } : {}),
+      ...(eqR.homeMachines?.length ? { homeMachines: eqR.homeMachines } : {}),
     },
     injuries: injuries.map((i) => ({ zone: i.zone, level: i.level, active: i.active, deletedAt: i.deletedAt, afterShock: i.afterShock, updatedAt: i.updatedAt })),
     goals: goals.map((g) => ({ goalKey: g.goalKey, rank: g.rank })),

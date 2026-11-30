@@ -178,7 +178,10 @@ export function buildCtx(input: GeneratorInput, ov: CtxOverrides = {}): Ctx {
   // machines-etiquettes.md §2 : machine guidée, poulie et machine de cardio masquées sans le lieu « salle » ni l'accès à une salle ;
   // retirées par défaut en grossesse / post-partum (G9, point 4 ; lecture prudente : les trois étiquettes).
   const gym = dayMode ? (wide ? anyGym : place === 'salle') : place === 'salle' || (place !== 'dehors' && !!p.salleAccess);
-  if (!gym || pregnant) for (const t of MACHINE_TAGS) available.delete(t);
+  // Lieu « maison » perso avec machines cochées (Mes lieux, avis kiné du 28/11/2026) : ces machines restent les jours de maison (jamais en grossesse /
+  // post-partum) ; la règle 23 reste liée à la nature du lieu (specialiseForbidden ci-dessous inchangé).
+  const homeMachines = dayMode && (wide || place === 'maison') ? new Set(input.equipment.homeMachines ?? []) : new Set<string>();
+  if (!gym || pregnant) for (const t of MACHINE_TAGS) if (pregnant || !homeMachines.has(t)) available.delete(t);
 
   const injuries = (input.injuries ?? []).map((i) => ({ ...i, deletedAt: i.deletedAt ?? null, afterShock: i.afterShock ?? false }));
   let zones: ZoneEntry[] = [];
