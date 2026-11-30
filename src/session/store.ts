@@ -2,10 +2,10 @@
 // Tout est local : aucun accès réseau (CLAUDE.md A6). L'heure vient d'une horloge injectable (`now`, en ms).
 import { getDB } from '../data/db';
 import { create, get, list, update, listTrusted } from '../data/repo';
-import type { CreatedMeta, InjuryZone, Program, ProgramDay, SetLog, WorkoutSession, NewRow } from '../data/model';
+import type { CreatedMeta, InjuryZone, PlannedExercise, Program, ProgramDay, SetLog, WorkoutSession, NewRow } from '../data/model';
 import {
   abandonSession, adjustRest, completeSet, currentView, endWarmup, finishSession, markPain, pairsForSession, reportSymptom, skipExercise, skipRest, startSession, withPerSide,
-  restTaken, SessionError, type EngineContext, type EngineState, type Outcome, type SessionView, type SetEntry, type SetInput, type SetResult,
+  replaceExerciseState, restTaken, SessionError, type EngineContext, type EngineState, type Outcome, type SessionView, type SetEntry, type SetInput, type SetResult,
 } from './engine';
 import { PROGRESSION } from './progression-config';
 import { patchProgramVariant } from './progression-store';
@@ -15,6 +15,7 @@ import { painCheck, type PainCheck } from './history';
 import { repriseAtEnd } from './missed';
 import { repriseOf } from './missed-config';
 import { dateKey } from './calendar';
+import { applyReplacement } from './replace';
 import { dayWithNeckStage } from './neck-stage';
 import { programWeek, rotationFreeze, veilleMuscles, withProgramWeek } from './program';
 
@@ -123,7 +124,7 @@ export class SessionController {
 
   private constructor(
     readonly sessionId: string,
-    readonly day: ProgramDay,
+    public day: ProgramDay,
     readonly programId: string | null,
     public state: EngineState,
     private ctx: EngineContext,
@@ -235,6 +236,22 @@ export class SessionController {
   /** La confirmation (« Sauter cet exercice ? ») est demandée par l'interface avant l'appel. */
   async skipExercise(): Promise<void> {
     await this.commit(skipExercise(this.day, this.state));
+  }
+
+  /**
+   * « Remplacer cet exercice » : remplace l'exercice `index` par `next` (propositions de replace.ts), défait son superset et enregistre le
+   * nouveau plan dans la séance (reprise, historique, calendrier, bilan). `replacedFrom` garde l'exercice d'origine (re-choix possible).
+   */
+  async replaceExercise(index: number, next: PlannedExercise): Promise<void> {
+    const prev = this.day;
+    const cur = prev.exercises[index];
+    if (!cur) throw new SessionError('Exercice introuvable.');
+    const { replacedFrom: _r, ...original } = cur.replacedFrom ?? cur;
+    const day = applyReplacement(prev, index, { ...next, replacedFrom: original as PlannedExercise });
+    const state = replaceExerciseState(prev, day, this.state, index);
+    this.day = day;
+    await update('sessions', this.sessionId, { plan: day });
+    await this.commit(state);
   }
 
   async finishSession(): Promise<WorkoutSession> {

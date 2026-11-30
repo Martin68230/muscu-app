@@ -105,6 +105,7 @@ export function SessionDetail({ session, sets, sessions, names, numbers }: {
         <section class="card ex-detail" key={d.index} aria-label={nameOf(d)}>
           <h3>{nameOf(d)}</h3>
           {d.pairWith.length > 0 && <p class="dim small">Superset avec {d.pairWith.map((i) => byIndex(i)).filter(Boolean).map((o) => nameOf(o!)).join(' et ')}.</p>}
+          {d.replacedFrom && <p class="dim small">Remplace {names.fiche(d.replacedFrom)}.</p>}
           {d.perSide && <p class="dim small">Un seul côté à la fois : une série compte les deux côtés.</p>}
           {numbers ? (
             <ol class="ex-series">

@@ -603,6 +603,34 @@ export function skipExercise(day: ProgramDay, state: EngineState): EngineState {
   return s;
 }
 
+/**
+ * « Remplacer cet exercice » (src/session/replace.ts) : `next` = jour avec l'exercice `index` remplacé (superset défait). Les étapes changent
+ * (séries, échauffement, côtés) : la séance reprend à la PREMIÈRE étape de l'exercice remplacé ou de son ancien partenaire (aucune série de
+ * travail faite sur eux : l'appelant le garantit), la charge en cours de l'exercice est oubliée. Avant les exercices : rien ne bouge.
+ */
+export function replaceExerciseState(prev: ProgramDay, next: ProgramDay, state: EngineState, index: number): EngineState {
+  assertRunning(state);
+  const s = clone(state);
+  delete s.loads[index];
+  delete s.echelonSwitches[index];
+  if (state.phase !== 'exercices') return s;
+  const group = prev.exercises[index]?.supersetGroup ?? null;
+  const members = new Set([index, ...prev.exercises.map((e, j) => (group && e.supersetGroup === group ? j : -1)).filter((j) => j >= 0)]);
+  const oldSteps = buildSteps(prev.exercises);
+  const cur = nextStepIndex(oldSteps, state.step, state.skipped);
+  const steps = buildSteps(next.exercises);
+  if (cur < oldSteps.length && members.has(oldSteps[cur].exercise)) {
+    const first = steps.findIndex((st) => members.has(st.exercise) && !state.skipped.includes(st.exercise));
+    s.step = first < 0 ? nextStepIndex(steps, 0, s.skipped) : first;
+  } else if (cur < oldSteps.length) {
+    const o = oldSteps[cur];
+    const same = steps.findIndex((st) => st.kind === o.kind && st.exercise === o.exercise && st.set === o.set && st.side === o.side);
+    s.step = same < 0 ? steps.findIndex((st) => st.exercise === o.exercise) : same;
+  }
+  s.rest = null;
+  return s;
+}
+
 /** Terminer. Aucune série de travail faite : la séance compte comme abandonnée (rien à enregistrer comme « faite »). */
 export function finishSession(state: EngineState, now: number): EngineState {
   assertRunning(state);

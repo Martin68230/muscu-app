@@ -27,9 +27,12 @@ import { asGenFiches, type PlayerData } from '../session/launch';
 import { playRestEnd, vibrateRestEnd } from '../session/sound';
 import { acquireWakeLock, releaseWakeLock, useWakeLockOk } from '../session/wakelock';
 import { NECK_FICHE_ID } from '../../session/neck-stop';
+import { ReplaceSheet } from '../session/ReplaceSheet';
+import { loadReplaceOptions } from '../session/replace-data';
+import { replaceBlockOf } from '../../session/replace';
 import { durationText, exName, fmtKg, ficheOf, isLoadable, parseNumber, targetText, variantOf } from '../session/text';
 
-type SheetKind = null | 'quit' | 'skip' | 'pain' | 'symptom';
+type SheetKind = null | 'quit' | 'skip' | 'pain' | 'symptom' | 'replace';
 const ZONES = Object.keys(ZONE_LABEL) as InjuryZone[];
 const zoneName = (z: InjuryZone): string => ZONE_LABEL[z].charAt(0).toUpperCase() + ZONE_LABEL[z].slice(1);
 
@@ -613,6 +616,12 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
   const sided = isPerSide(ex);
   const askRir = needsRir(ex, v.isWarmupSet) && (!holdEx || holdValue !== null);
   const askReps = !v.isWarmupSet && ex.unit !== 'sec';
+  // « Remplacer cet exercice » (src/session/replace.ts) : avant la 1re série de travail de l'exercice (et de son partenaire de superset).
+  const notStarted = v.isWarmupSet || (v.setNumber === 1 && v.side !== 'droite' && (!v.inSuperset || (v.cursor?.face ?? 0) === 0));
+  const canReplace = v.exerciseIndex !== null && !!data.input && replaceBlockOf({
+    day, index: v.exerciseIndex, original: ex.replacedFrom ?? null, workSetsDone: notStarted ? 0 : 1, painExercises: state.painExercises, symptomFrozen: data.frozen,
+    known: (id) => all.some((f) => f.id === id),
+  }) === null;
 
   function quitSheet() {
     return (
@@ -645,7 +654,11 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
           )}
           <div class="ex-info">
             <h1>{exName(all, ex)}</h1>
-            <button type="button" class="btn btn-link" onClick={() => fiche && setFicheOpen(fiche.id)}>Voir la fiche</button>
+            {ex.replacedFrom && <p class="dim small tight">Remplace {exName(all, ex.replacedFrom)}</p>}
+            <div class="ex-links">
+              <button type="button" class="btn btn-link" onClick={() => fiche && setFicheOpen(fiche.id)}>Voir la fiche</button>
+              {canReplace && <button type="button" class="btn btn-link" aria-label="Remplacer cet exercice" onClick={() => setSheet('replace')}>Remplacer</button>}
+            </div>
           </div>
         </div>
         {variant && (fiche?.variantes.length ?? 0) > 1 && <p class="dim small tight">Pour toi : {variant.nom}</p>}
@@ -762,6 +775,17 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
         </Sheet>
       )}
       {sheet === 'quit' && quitSheet()}
+      {sheet === 'replace' && v.exerciseIndex !== null && (
+        <ReplaceSheet
+          current={exName(all, ex.replacedFrom ?? ex)}
+          load={() => loadReplaceOptions(data, { sessionId: ctl.sessionId, programId: ctl.programId, day, index: v.exerciseIndex!, painExercises: state.painExercises })}
+          nameOf={(o) => exName(all, o.exercise)}
+          lineOf={(o) => targetText(o.exercise)}
+          onPick={(o) => act(async () => { await ctl.replaceExercise(v.exerciseIndex!, o.exercise); setSuggestion(null); setPicked(null); setFormRaw(null); setSheet(null); })}
+          onSkip={() => setSheet('skip')}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === 'skip' && (
         <Sheet title="Passer cet exercice ?" onClose={() => setSheet(null)}>
           <p class="dim">Il ne sera pas compté dans ta séance.</p>

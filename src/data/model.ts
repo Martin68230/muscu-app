@@ -339,6 +339,11 @@ export interface PlannedExercise {
   /** Rampe du débutant (cardio-regles.md §3.4 (f)) : exercice présent seulement à partir de cette semaine du programme. */
   fromWeek?: number;
   /**
+   * « Remplacer cet exercice » (src/session/replace.ts), seulement sur la copie du plan d'une séance : exercice d'origine remplacé pendant la
+   * séance (sans son propre champ `replacedFrom`). Historique, calendrier et bilan lisent les séries de la fiche réellement faite. Absent sinon.
+   */
+  replacedFrom?: PlannedExercise;
+  /**
    * D30 (cardio-regles.md §5.2) : série de sauts d'une séance dédiée : version douce nommée, version prévue douce ou non, T8 à
    * afficher avant. Absent hors sauts.
    */
