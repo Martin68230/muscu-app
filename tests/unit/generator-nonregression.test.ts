@@ -139,6 +139,12 @@ function grid(): { key: string; o: MkOpts; goals?: { goalKey: string; rank: numb
   return out;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const noZones = (e: any): any => {
+  const { zonesFiche: _z, ...rest } = e;
+  return rest.alt ? { ...rest, alt: noZones(rest.alt) } : rest;
+};
+
 function fingerprint(g: ReturnType<typeof grid>[number]): string {
   const input = mk(g.o);
   if (g.goals) input.goals = g.goals;
@@ -147,7 +153,8 @@ function fingerprint(g: ReturnType<typeof grid>[number]): string {
   if (!r.ok) return hashString(JSON.stringify({ ok: false, code: r.code, messages: r.messages }));
   const p = r.program;
   const sessions = p.sessions.map((s) => ({
-    label: s.label, weekday: s.weekday, warmup: s.warmup, exercises: s.exercises, estimatedSec: s.estimatedSec,
+    // SUP-11 (30/11/2026) : `zonesFiche` (lecture des paires) ne compte pas : seul le programme lui-même est comparé.
+    label: s.label, weekday: s.weekday, warmup: s.warmup, exercises: s.exercises.map(noZones), estimatedSec: s.estimatedSec,
     estimatedMin: s.estimatedMin, removedCore: s.removedCore, overBudget: s.overBudget,
   }));
   return hashString(JSON.stringify({

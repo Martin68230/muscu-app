@@ -231,16 +231,16 @@ describe('T-D25-12 à 16, 19, 22, 23 : débutant, jours légers, rotation, super
     }
   });
 
-  it('T-D25-15 : « gagner du temps » : P1 seulement en HAUT-B, P3 seulement en BAS / LEGS, aucune paire en PUSH / PULL', () => {
+  it('T-D25-15 : « gagner du temps » : P1 seulement en HAUT (SUP-11 : HAUT-A aussi), P3 seulement en BAS / LEGS, ni P1 ni P3 en PUSH / PULL', () => {
     const gain = { gagnerDuTemps: true };
     for (const p of [prog(PS[5]({ options: gain })), prog(PS[4]({ options: gain })), prog(PS[6]({ options: gain })), prog(PS[7]({ options: gain }))]) {
       for (const s of p.sessions) {
         const groups = [...new Set(s.exercises.map((e) => e.supersetGroup).filter(Boolean))] as string[];
         for (const g of groups) {
-          if (g.endsWith('P1')) expect(s.label).toBe('HAUT-B');
-          if (g.endsWith('P3')) expect(['BAS', 'LEGS']).toContain(s.type);
+          if (/-P1(-[0-9]+)?$/.test(g)) expect(s.type).toBe('HAUT');
+          if (/-P3(-[0-9]+)?$/.test(g)) expect(['BAS', 'LEGS']).toContain(s.type);
         }
-        if (s.type === 'PUSH' || s.type === 'PULL') expect(groups).toEqual([]);
+        if (s.type === 'PUSH' || s.type === 'PULL') expect(groups.filter((g) => /-P[13](-[0-9]+)?$/.test(g))).toEqual([]);
       }
     }
     expect(prog(PS[5]({ options: gain })).sessions.find((s) => s.label === 'HAUT-B')!.exercises.some((e) => e.supersetGroup?.endsWith('P1'))).toBe(true);
@@ -364,7 +364,7 @@ describe('T-D25-17, 18, 20, 20b : cardio et grossesse', () => {
 // ----- SUP-10 (core-et-supersets.md §13 ; T-D26-28a à e) -----
 const dx = (o: Partial<DurExercise> & { slot: DurExercise['slot']; schema: string; musclesPrincipaux: string[] }): DurExercise => ({
   role: 'autre', sets: 3, repsMin: 10, repsMax: 15, unit: 'reps', holdSec: null, restSec: 90, unilateral: false, capped: false, adaptations: [],
-  chargeable: false, warmupSets: [], supersetGroup: null, ficheId: o.schema, tags: ['poids_du_corps'], coreFamily: null, niveau: 'intermediaire', backLoaded: false,
+  chargeable: false, warmupSets: [], supersetGroup: null, musclesSecondaires: [], ficheId: o.schema, tags: ['poids_du_corps'], coreFamily: null, niveau: 'intermediaire', backLoaded: false,
   ...o,
 });
 const P1 = (veille?: string[] | null): DurSession => ({

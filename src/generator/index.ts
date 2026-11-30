@@ -718,6 +718,7 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
     const mob = mobilityWarmup(ctx, exercises.some((e) => e.slot === 'charniere'));
     let s: DurSession<GenExercise> = {
       label: l, days: nDays, level: ctx.level, pregnant: ctx.pregnant, exercises, e1Sec: WARMUP.generalSec, e2Count: mob.length, veille: veilleOf(l),
+      zonesDeclarees: ctx.zones.filter((z) => !z.isG).map((z) => z.key),
     };
     if (ctx.gagnerDuTemps) s = formAllPairs(s);
     const adj = ajusterDuree(s, budgetSec, { coreProtected });
@@ -1144,6 +1145,9 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
   // Décision du 06/11/2026 : zones orange jamais affichées (bruit : 661 cas sur 662) ; grises citées seulement si un exercice existe.
   if (zoneState.greyFixable.length) msgs.push(msg.zonesGris(zoneState.greyFixable.map(zoneName)));
 
+  // SUP-11 (30/11/2026) : l'isolation, les correctifs et les compléments arrivent après les essais de paires ci-dessus : dernier essai, mêmes
+  // règles (canPair) ; une paire déjà formée n'est pas touchée ; le temps gagné n'est pas réinvesti (D32).
+  if (ctx.gagnerDuTemps) kept.forEach((s, i) => { kept[i] = formAllPairs(s); });
   // Finalisation des séances.
   const beginnerRamp = blockRole !== null && !ctx.pregnant && ctx.level === 'debutant';
   // Lot cohérence 3 : cardio secondaire placé EN DERNIER, sur le temps qui reste (mêmes règles §3.4 : ordre des séances (g), pilier lourd

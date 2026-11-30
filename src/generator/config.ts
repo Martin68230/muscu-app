@@ -776,9 +776,40 @@ export const CORE_DOS: Record<1 | 2 | 3, Record<CoreFamily, CoreDosRule>> = {
   },
 };
 /** SUP-0 point 1 : emplacements accessoires seuls appariables. */
-export const SUPERSET_SLOTS: readonly string[] = ['poussee_2', 'tirage_2', 'jambes_2', 'tronc'];
-/** SUP-0 point 3, SUP-3 : schémas jamais appariés. */
+// SUP-11 (30/11/2026, avis coach + kine ; statuts par point dans core-et-supersets.md §4.5, NON SOURCÉ sauf mention) : emplacements de volume 3 / 4 et isolation ajoutés.
+export const SUPERSET_SLOTS: readonly string[] = [
+  'poussee_2', 'poussee_3', 'poussee_4', 'tirage_2', 'tirage_3', 'tirage_4', 'jambes_2', 'tronc',
+  'iso_biceps', 'iso_triceps', 'iso_deltoide_lateral', 'iso_deltoide_posterieur', 'iso_mollets',
+];
+/** SUP-0 point 3, SUP-3 : schémas jamais appariés (exception SUP-11 : élévation latérale, schéma poussee_v, dans iso_deltoide_lateral seulement). */
 export const SUPERSET_FORBIDDEN_SCHEMAS: readonly string[] = ['poussee_v', 'saut', 'porte', 'cardio'];
+/**
+ * SUP-11 point 2 (kine + coach, NON SOURCÉ) : matériel jamais apparié = liste B1 SAUF `machine` et `poulie` (accessoires guidés,
+ * non-débutants seulement : SUP-4 inchangé), à condition que la ligne `dos` de la fiche soit « garder » (backLoaded === false).
+ */
+export const PAIR_EXCLUDED_TAGS: readonly string[] = ['barre', 'barre_ez', 'disques', 'rack', 'kettlebell', 'lest', 'sac_de_sable'];
+/** SUP-11 : stations fixes (au plus une par paire, sauf poulie + poulie). NON SOURCÉ (préférence d'usage, coach). */
+export const PAIR_FIXED_STATION_TAGS: readonly string[] = ['machine', 'poulie'];
+/**
+ * SUP-11 point 3 (P6, P12) : mollets admis en paire, liste fermée de VARIANTES (relecteur 30/11/2026) : assis, ou debout au poids du corps avec
+ * appui (mur, marche) ; jamais debout chargé (sac à dos, bidons, élastique), ni sur une jambe, ni sur une box. NON SOURCÉ (kine).
+ */
+export const PAIR_CALF_VARIANT_IDS: readonly string[] = [
+  'releve-mollets-mur', 'releve-mollets-marche', 'releve-mollets-assis-chaise', 'releve-mollets-assis-haltere', 'releve-mollets-assis-une-jambe',
+  'marche-talons', 'marche-pointes', 'marche-pointes-talons-enchainees',
+];
+/** SUP-11 point 5 : muscles de la prise ; une paire où les deux exercices les sollicitent est refusée. NON SOURCÉ (coach). */
+/** P6, P10 (kine, relecteur) : deltoïde postérieur admis en paire : poitrine appuyée, machine / poulie, tirage vers le visage debout ; jamais buste penché sans appui (oiseau à l'élastique exclu : ses variantes sont penchées). NON SOURCÉ. */
+export const PAIR_REAR_DELT_IDS: readonly string[] = ['oiseau-banc-incline', 'oiseau-machine-poulie', 'face-pull-elastique', 'tirage-visage-elastique-barre', 'oiseau-halteres'];
+/** Variantes de `oiseau-halteres` admises (poitrine appuyée seulement). */
+export const PAIR_REAR_DELT_VARIANT_IDS: Record<string, readonly string[]> = { 'oiseau-halteres': ['oiseau-halteres-banc-incline'] };
+/** P9 (kine) : extension triceps jamais au-dessus de la tête (élastique sous le pied). NON SOURCÉ. */
+export const PAIR_TRICEPS_EXCLUDED_VARIANTS: readonly string[] = ['extension-triceps-elastique-pied'];
+/** P11 (coach) : tirages hauts ou vers le visage jamais avec l'élévation latérale. NON SOURCÉ. */
+export const PAIR_HIGH_PULL_PREFIXES: readonly string[] = ['face-pull', 'tirage-visage', 'rowing-menton', 'tirage-haut'];
+/** P12 (kine) : matériel d'une posture instable, jamais enchaîné avec les mollets. NON SOURCÉ. */
+export const PAIR_UNSTABLE_TAGS: readonly string[] = ['ancrage_porte', 'sangles_suspension'];
+export const PAIR_GRIP_MUSCLES: readonly string[] = ['avant_bras', 'avant-bras'];
 /** SUP-6 : repos minimal d'une paire (s). NON SOURCÉ (prudence, fatigue interne plus élevée : S-SUP). */
 export const SUPERSET_MIN_REST_SEC = 60;
 /** SUP-0 point 2 / P3 : tags permis pour `jambes_2` en P3 (poids du corps ou élastique, plus les objets d'appui implicites). */

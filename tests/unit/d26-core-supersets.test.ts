@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { InjuryZone, PlannedExercise, SetLog, WorkoutSession } from '../../src/data/model';
 import { generateProgram } from '../../src/generator';
-import { CORE_CF1_DYNAMIC_IDS, CORE_WHEEL_IDS, HEAVY_TAGS_B1, type CoreFamily } from '../../src/generator/config';
+import { CORE_CF1_DYNAMIC_IDS, CORE_WHEEL_IDS, HEAVY_TAGS_B1, PAIR_EXCLUDED_TAGS, SUPERSET_SLOTS, type CoreFamily } from '../../src/generator/config';
 import { buildCtx, isChargeable } from '../../src/generator/context';
 import { buildExercise } from '../../src/generator/dose';
 import { formAllPairs, type DurSession } from '../../src/generator/duration';
@@ -193,7 +193,8 @@ describe('T-D26-01 à 06 : plancher, familles, retrait, place, plafonds, débuta
 });
 
 describe('T-D26-07 à 12 : supersets (SUP-0 à SUP-6)', () => {
-  const ACC = ['poussee_2', 'tirage_2', 'jambes_2', 'tronc'];
+  // SUP-11 (30/11/2026) : emplacements de volume et d'isolation ajoutés ; machine et poulie admises (ligne dos « garder », supersets-sup11.test.ts).
+  const ACC = SUPERSET_SLOTS;
   it('T-D26-07 / 08 / 09 / 17 : paires éligibles (SUP-0), jamais lourdes, valides (SUP-1, SUP-2, SUP-5)', () => {
     let n = 0;
     for (const input of [PR.B({ fiches: FIX_BH() }), PR.B({ fiches: FIX_BL() }), PR.C(), PR.E(), PR.F(), PR.D()]) {
@@ -201,8 +202,10 @@ describe('T-D26-07 à 12 : supersets (SUP-0 à SUP-6)', () => {
         n++;
         for (const e of [a, b]) {
           expect(ACC).toContain(e.slot);
-          expect(e.tags.some((t) => HEAVY_TAGS_B1.includes(t))).toBe(false);
-          expect(['poussee_v', 'saut', 'porte', 'cardio']).not.toContain(e.schema);
+          expect(e.tags.some((t) => PAIR_EXCLUDED_TAGS.includes(t))).toBe(false);
+          if (e.tags.some((t) => HEAVY_TAGS_B1.includes(t))) expect(e.backLoaded).toBe(false);
+          if (e.schema === 'poussee_v') expect(e.slot).toBe('iso_deltoide_lateral');
+          expect(['saut', 'porte', 'cardio']).not.toContain(e.schema);
           expect(e.niveau).not.toBe('avance');
           expect(e.capped || e.adaptations.length > 0).toBe(false);
         }
