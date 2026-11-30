@@ -9,7 +9,7 @@ import type { InjuryZone, PlannedExercise, ProgramDay, SessionCursor } from '../
 import { nextCalibrationStep, type CalibrationStep } from '../generator/calibration';
 import { SUPERSET_MIN_REST_SEC, TIME, WARMUP } from '../generator/config';
 import { echelonCalibrationStep } from './progression';
-import { CALIBRATION_JUMP } from './progression-config';
+import { CALIBRATION_JUMP, INTENSIFY } from './progression-config';
 
 /** adaptation-regles.md C1 [kine] : paliers de baisse d'étalonnage au plus par exercice et par séance. NON SOURCÉ. */
 export const MAX_CALIB_DROPS = 2;
@@ -269,6 +269,8 @@ export interface SetResult {
   waitClean?: boolean;
   /** Étalonnage sans charge : série très facile mais aucun échelon supérieur permis (dernier échelon, niveau, matériel, plafond…). */
   echelonTop?: boolean;
+  /** intensification-au-sommet.md (PROVISOIRE) : étalonnage, série très facile (réserve 4+, haut de la fourchette) mais aucun cran ni échelon au-dessus, hors gel et reprise : options au choix. */
+  loadTop?: boolean;
 }
 
 // ----- Aides -----
@@ -410,6 +412,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
   let dropLimit = false;
   let waitClean = false;
   let echelonTop = false;
+  let loadTop = false;
   if (pain) {
     // R4 : l'exercice s'arrête, séries restantes annulées, charge gelée, pas de repos.
     next.skipped.push(st.exercise);
@@ -440,6 +443,8 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
             });
             suggestion = { action: step.action, loadKg: null, echelon: step.echelon };
             echelonTop = step.top === true;
+            // Relecteur 30/11 : options au sommet seulement si la montée n'est bloquée QUE par le dernier échelon (jamais sous un gel ni en reprise).
+            loadTop = echelonTop && entry.rir >= INTENSIFY.minRir && !capped && !info.noRaise && !rep && !ctx.raiseFrozen?.(ex);
             if (step.action !== 'garder' && step.variantId) {
               next.echelonSwitches[st.exercise] = { echelon: step.echelon, variantId: step.variantId, from: curEchelon };
               echelonChange = { exercise: st.exercise, from: curEchelon, to: step.echelon, variantId: step.variantId };
@@ -497,6 +502,11 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
           availableEchelons: ctx.availableEchelons?.(ex),
         });
         if (maxKg !== null && suggestion.loadKg !== null && suggestion.loadKg > maxKg) suggestion = { ...suggestion, action: 'baisse', loadKg: maxKg };
+        // INT-14 : charge gardée parce qu'il n'y a plus de cran au-dessus (pas un gel, pas une attente) : techniques au choix à l'écran.
+        if (suggestion.action === 'garder' && lastSide && clean && !noRaise && !rep && !ex.supersetGroup && entry.loadKg !== null && entry.rir >= INTENSIFY.minRir) {
+          const allowed = maxKg === null ? loads : loads.filter((l) => l <= maxKg);
+          loadTop = !allowed.some((l) => l > entry.loadKg!);
+        }
         if (suggestion.action === 'hausse') next.calibRaises = [...(next.calibRaises ?? []), st.exercise];
         // Texte C (load-calibration.md) : série propre, charge gardée seulement pour attendre la 2e série propre (jamais sous un gel).
         else if (suggestion.action === 'garder' && lastSide && clean && !noRaise && !tooLight && streak < CALIBRATION_JUMP.cleanSetsToRaise && raisesDone < CALIBRATION_JUMP.maxRaisesPerSession) waitClean = true;
@@ -526,7 +536,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
     next.phase = 'fin';
     next.rest = null;
   }
-  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}), ...(echelonTop ? { echelonTop } : {}) };
+  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}), ...(echelonTop ? { echelonTop } : {}), ...(loadTop ? { loadTop } : {}) };
 }
 
 /** « Ça fait mal » : même effet que `completeSet({pain: true})`. La série en cours est enregistrée avec pain = true. */

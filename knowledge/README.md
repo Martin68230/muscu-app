@@ -6,6 +6,7 @@ Fichiers :
 - programmes-v3.md : programmes plus variés (décisions D33) : variété entre séances et semaines, R-PLIO appliquée aux programmes générés, programme par sport, isolation étendue, plafond 12, cardio par défaut en perte de gras, temps gagné réinvesti, salle, assouplissements de supersets (proposés), tests T-D33 ; brouillon `coach` du 31/10/2026, à contrôler par `kine` puis `relecteur`.
 - program-logic.md : bases ACSM 2026, ordre, répartition, volume, charges, supersets, cardio, rotation, progression, fonctionnel.
 - load-calibration.md : étalonnage, réserve, double progression.
+- intensification-au-sommet.md : options proposées (jamais imposées) quand l'exercice est trop facile sans charge supérieure ni échelon permis : descente lente, pause, unilatéral, série dégressive, plafond de répétitions (INT-1 à INT-19) ; brouillon `coach` du 30/11/2026, avis `kine` et contrôle `relecteur` (agents) du 30/11/2026 intégrés ; codé en suggestion au choix (descente lente, pause, dégressive) ; PROVISOIRE, validation humaine attendue.
 - goal-resolver.md : fusion des objectifs.
 - cardio-regles.md : règles du cardio (objectif Cardio principal ou secondaire : repères OMS, séances par niveau, type selon matériel, sauts, combinaison avec la muscu ; brouillon `coach` du 24/10/2026, à contrôler).
 - schedule-adaptation.md : séances manquées.

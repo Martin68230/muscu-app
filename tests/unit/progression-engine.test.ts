@@ -82,6 +82,10 @@ describe('sans charge : beaucoup de répétitions (17 sur 5-10, réserve 4+)', (
       expect(r.suggestion?.action).toBe('garder');
       expect(r.echelonTop).toBe(true);
     }
+    // intensification-au-sommet.md (relecteur 30/11) : options seulement au dernier échelon, jamais sous grossesse ni gel.
+    expect(go(ctxOf(info({ up: null }))).loadTop).toBe(true);
+    expect(go(ctxOf(info({ up: null }), { pregnant: true })).loadTop).toBeUndefined();
+    expect(go(ctxOf(info({ up: null, noRaise: true }))).loadTop).toBeUndefined();
   });
 });
 

@@ -28,7 +28,7 @@ import { estimateDaySec, fillExerciseTime, repsCeilingOf, sessionLimitMin } from
 /** Entrées de l'adaptation automatique (knowledge/adaptation-regles.md) pour proposeProgression. */
 export type AdaptInput = Pick<
   ProgressionInput,
-  'level' | 'zonesOfFiche' | 'zonesOfMovement' | 'variants' | 'technical' | 'ficheMaxSets' | 'missedSinceLast' | 'now' | 'holdSchema' | 'holdMaxSec' | 'restMaxSec' | 'adaptEvents' | 'intensity'
+  'level' | 'zonesOfFiche' | 'zonesOfMovement' | 'variants' | 'technical' | 'ficheMaxSets' | 'missedSinceLast' | 'now' | 'holdSchema' | 'ficheSchema' | 'holdMaxSec' | 'restMaxSec' | 'adaptEvents' | 'intensity'
 >;
 
 export interface PlayerData {
@@ -294,6 +294,7 @@ export async function loadPlayerData(fiches: Fiche[], profile: Profile, excludeS
         now: Date.now(),
         // Maintiens : schéma de la fiche ; 30 s au plus si le même jour de programme contient une charge lourde (CORE-ORD-4, lecture sans emplacement).
         holdSchema: ex.unit === 'sec' ? fiche?.schema : undefined,
+        ficheSchema: fiche?.schema,
         holdMaxSec: ex.unit === 'sec' && heavyDayOf(ex) ? CORE_HEAVY_MAX_HOLD_SEC : undefined,
         intensity: gctx && fiche && variant ? {
           repsCeiling: repsCeilingOf(ex, fiche, variant, gctx),
