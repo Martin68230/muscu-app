@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NECK_DEDICATED_IDS, neckFicheAllowed } from '../../src/data/injury-rules';
-import { D_CLASS, DOSE, doseLimitOf, PREGNANCY, TEMPS, WARMUP } from '../../src/generator/config';
+import { D_CLASS, DOSE, doseLimitOf, PREGNANCY, SUPERSET_SLOTS, TEMPS, WARMUP } from '../../src/generator/config';
 import { buildCtx } from '../../src/generator/context';
 import { chooseDays } from '../../src/generator/days';
 import { buildExercise } from '../../src/generator/dose';
@@ -480,8 +480,9 @@ describe('T22-T26 : dose, supersets, volume (V-DOSE, V-ORDRE, V-SUP, V-VOL, V-PL
                 expect([a.slot, b.slot].every((x) => ['jambes_genou', 'jambes_2'].includes(x))).toBe(false);
                 for (const e of [a, b]) expect(['jambes_genou', 'poussee_1', 'charniere'].includes(e.slot)).toBe(false);
                 expect(a.restSec).toBe(b.restSec);
-                expect(level).not.toBe('debutant'); // D26 SUP-4 : aucun superset pour un débutant
-                for (const e of [a, b]) expect(['poussee_2', 'tirage_2', 'jambes_2', 'tronc'].includes(e.slot)).toBe(true); // SUP-0
+                // SUP-12 : débutant permis (dès la 3e séance), mais jamais une jambe ni le tronc.
+                if (level === 'debutant') for (const e of [a, b]) expect(/^(poussee_[234]|tirage_[234]|iso_(biceps|triceps))$/.test(e.slot)).toBe(true);
+                for (const e of [a, b]) expect(SUPERSET_SLOTS.includes(e.slot)).toBe(true); // SUP-0 + SUP-11 : liste fermée d'emplacements
                 expect(a.capped || b.capped).toBe(false);
               }
             }
