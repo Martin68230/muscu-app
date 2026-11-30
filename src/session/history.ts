@@ -17,6 +17,7 @@ import { decideIntensity, type IntensityDecision, type IntensityTime } from './i
 import { deloadGapBlocked, deloadLoad, deloadSignal, deloadWeekActive, laterActive, pendingAdapt, restSignal } from './adapt-accept';
 import { evaluateEchelon, firstFinishedAt, levelIndex, proposeHold, type EchelonProposal, type ProgVariant } from './progression';
 import { CALIBRATION_JUMP, PROGRESSION, type ProgressionConfig } from './progression-config';
+import { INTENS_TEXT, intensifyOptions, intensSignal, type IntensInput, type IntensOption } from './intensification';
 
 /** Pas de charge quand aucun palier réel n'est connu (barre sans disques déclarés, machine, sac à dos…). Valeur prudente, NON SOURCÉ. */
 export const DEFAULT_LOAD_STEP_KG = 1;
@@ -99,6 +100,8 @@ export interface Progression {
   repsProposal?: { repsMin: number; repsMax: number };
   /** Point 4 : un ajout dans le temps libre de la séance (proposition seulement, contenu décidé au démarrage : intensity.fillExerciseTime). */
   exerciseProposal?: boolean;
+  /** intensification-au-sommet.md (PROVISOIRE) : au sommet et nettement trop facile, techniques au choix (suggestion, rien n'est appliqué). */
+  intensify?: IntensOption[];
 }
 
 /** F6 : exercice sans charge à échelons (poids du corps, élastique) : la clé de suivi est (fiche, échelon), pas la variante. */
@@ -134,6 +137,8 @@ export interface ProgressionInput {
   bodyweight?: BodyweightProgression;
   /** F6 : schéma de la fiche (maintiens). */
   holdSchema?: string;
+  /** Schéma de la fiche (intensification-au-sommet.md, exclusions [kine] des séries dégressives). */
+  ficheSchema?: string;
   cfg?: ProgressionConfig;
   /** V-PROG-E8 « reprise douce active » (seance-manquee-v1.md SM-13) : aucune proposition de montée ; les baisses restent permises. */
   repriseActive?: boolean;
@@ -254,6 +259,16 @@ export function proposeProgression(i0: ProgressionInput): Progression {
       exercise: ex, lastSets, beginner, repsCeiling: i.intensity.repsCeiling, maxSets: Math.min(cfg.adaptation.roleMaxSets, i.ficheMaxSets ?? Infinity), time: i.intensity.time,
     });
   };
+  // intensification-au-sommet.md INT-14 / INT-15 : au sommet (rien au-dessus), séries au haut de la fourchette ou au-dessus à réserve 4+ ->
+  // techniques au choix au lieu de « garder » seul. Appelé seulement après les gels (douleur, symptôme, grossesse, plafond, reprise, manquée).
+  const atTop = (fallback: Progression, extra: Pick<IntensInput, 'loadKg' | 'loads' | 'easierVersion'>, version = false, sets: readonly SetLog[] = lastSets): Progression => {
+    if (!intensSignal(sets, ex.repsMax) || ex.capped) return fallback;
+    const opts = intensifyOptions({
+      level, movementId: ex.movementId, schema: i.ficheSchema, technical: !!i.technical, adapted: ex.adaptation != null || !!bw?.restricted, superset: !!ex.supersetGroup, jump: !!ex.jump,
+      tags: i.variantTags ?? [], perSide: isPerSide(ex), inSession: false, ...extra,
+    });
+    return opts.length ? { ...fallback, text: version ? INTENS_TEXT.titleVersion : INTENS_TEXT.title, intensify: opts } : fallback;
+  };
   const intensityProposal = (d: IntensityDecision | null): Progression | null => {
     if (!d) return null;
     if (d.kind === 'exercice') return { ...keep('exercice', exerciseMoreText()), action: 'hausse', exerciseProposal: true };
@@ -293,7 +308,12 @@ export function proposeProgression(i0: ProgressionInput): Progression {
       // Point 4 : trop facile -> ajout, répétitions ou série selon le temps ; sinon (rien ne tient) la version plus dure reste à E2.
       const up = bw.restricted ? null : intensityProposal(intensity());
       if (up) return up;
-      return upExists && !bw.restricted ? keep('attente', PROGRESSION_TEXT.attente) : keep('sommet', PROGRESSION_TEXT.garderVersion);
+      if (upExists && !bw.restricted) return keep('attente', PROGRESSION_TEXT.attente);
+      // INT-14 : débutant, 2 séances de suite au sommet.
+      const sommet = keep('sommet', PROGRESSION_TEXT.garderVersion);
+      if (beginner && topRun(ex.movementId, others, i.sessions, fallbackPlanned, { repsMax: ex.repsMax, rirTarget: ex.rirTarget }) < cfg.adaptation.topSessionsBeginnerOrTechnical) return sommet;
+      const easier = bw.variants.some((v) => v.echelon === i.echelon! - 1 && v.materielOk);
+      return atTop(sommet, { loadKg: null, loads: [], easierVersion: easier }, true);
     }
     // E3 : +répétitions seulement si la réserve est conforme ; sinon on garde (C2).
     return lastSets.every(rirOk) ? keep('garder', PROGRESSION_TEXT.plusDeRepsVersion) : keep('reserve', PROGRESSION_TEXT.garderVersion);
@@ -354,7 +374,7 @@ export function proposeProgression(i0: ProgressionInput): Progression {
     if (beginner || i.technical) return keep('attente', PROGRESSION_TEXT.attente);
     const up = loads.filter((l) => l > cur).sort((a, b) => a - b)[0];
     if (up !== undefined && jumpAllowed(cur, up, cfg)) return { action: 'hausse', loadKg: up, echelon: null, reason: 'double_progression', text: loadMoreText(up - cur) };
-    return up === undefined ? keep('sommet', PROGRESSION_TEXT.sommet) : keep('saut', PROGRESSION_TEXT.saut);
+    return up === undefined ? atTop(keep('sommet', PROGRESSION_TEXT.sommet), { loadKg: cur, loads, easierVersion: false }, false, atLast) : keep('saut', PROGRESSION_TEXT.saut);
   }
 
   // Acceptation en un appui : un seul changement à la fois par exercice ; pendant la semaine allégée aucune montée.
@@ -398,6 +418,7 @@ export function proposeProgression(i0: ProgressionInput): Progression {
       .filter((v) => v.echelon === i.echelon! + 1 && v.materielOk && levelIndex(v.niveau) <= levelIndex(level))
       .sort((a, b) => a.rank - b.rank)[0];
     if (harder && !later) return { ...keep('variante', harderVariantText(harder.nom)), action: 'hausse', harderVariant: { variantId: harder.id, nom: harder.nom } };
+    if (next === undefined && !later) return atTop(keep('sommet', PROGRESSION_TEXT.sommet), { loadKg: cur, loads, easierVersion: false });
     return next === undefined ? keep('sommet', PROGRESSION_TEXT.sommet) : keep('saut', PROGRESSION_TEXT.saut);
   }
   // Repos (§3) : la dernière série perd plus de 30 % des répétitions de la première malgré une réserve conforme : +30 s, dans la plage de la classe.

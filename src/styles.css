@@ -649,6 +649,10 @@ details.card.nut-details > summary { font-size: 1.0625rem; }
 .bar { fill: var(--surface-2); stroke: var(--line); }
 .bar-now { fill: var(--accent); stroke: none; }
 .prog-line { margin-bottom: 4px; }
+/* intensification-au-sommet.md : options au choix (boutons >= 44 px, retour à la ligne sur 375 px). */
+.intens { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.intens .btn { min-height: 44px; flex: 1 1 auto; }
+.intens p { flex-basis: 100%; margin: 0; }
 .bar-sel { fill: var(--accent); stroke: var(--text); stroke-width: 2; }
 .hit { fill: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .hit:focus-visible { outline: 3px solid var(--accent); }
