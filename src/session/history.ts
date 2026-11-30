@@ -450,12 +450,28 @@ export function buildEngineContext(p: {
   /** adaptation-regles.md §5 [kine] : zones portées par une fiche (gel douleur par zone, étalonnage compris). */
   zonesOfMovement?: (movementId: string) => readonly string[];
   sessions?: readonly WorkoutSession[];
+  /** SUP-12 : débutant (true aussi quand le niveau est inconnu : lecture prudente) : paires différées tant que la variante n'a pas 2 séances faites. */
+  beginner?: boolean;
 }): EngineContext {
   const done = new Set(p.sets.filter((s) => isWork(s) && s.sessionId !== p.excludeSessionId).map((s) => s.variantId));
   // D26 (SUP-2 point 7) : retour après gêne = la dernière séance où la fiche a été faite contient une série « ça fait mal ».
   const lastSessionOf = new Map<string, string>();
   for (const s of p.sets.filter((x) => isWork(x) && x.sessionId !== p.excludeSessionId).sort(byTime)) lastSessionOf.set(s.movementId, s.sessionId);
   const painAfter = new Set(p.sets.filter((s) => isWork(s) && s.pain && lastSessionOf.get(s.movementId) === s.sessionId).map((s) => s.movementId));
+  // SUP-12 (kine) : séances distinctes par fiche (ordre chronologique) et par variante, pour « douleur sur les 2 dernières » et « 2 séances faites ».
+  const sessionsOfMovement = new Map<string, string[]>();
+  const sessionsOfVariant = new Map<string, Set<string>>();
+  for (const s of p.sets.filter((x) => isWork(x) && x.sessionId !== p.excludeSessionId).sort(byTime)) {
+    const l = sessionsOfMovement.get(s.movementId) ?? [];
+    if (l[l.length - 1] !== s.sessionId) l.push(s.sessionId);
+    sessionsOfMovement.set(s.movementId, l);
+    sessionsOfVariant.set(s.variantId, (sessionsOfVariant.get(s.variantId) ?? new Set()).add(s.sessionId));
+  }
+  const painRecent = new Set<string>();
+  for (const [m, l] of sessionsOfMovement) {
+    const last2 = new Set(l.slice(-2));
+    if (p.sets.some((s) => isWork(s) && s.pain && s.movementId === m && last2.has(s.sessionId))) painRecent.add(m);
+  }
   return {
     pregnant: p.pregnant,
     isCalibration: (ex) => !done.has(ex.variantId),
@@ -464,6 +480,8 @@ export function buildEngineContext(p: {
     echelonOf: p.echelonOf ? (ex) => p.echelonOf!(ex.variantId) : undefined,
     echelonInfo: p.echelonInfo,
     afterPain: (ex) => painAfter.has(ex.movementId),
+    painRecent: (ex) => painRecent.has(ex.movementId),
+    pairNotReady: (ex) => !!p.beginner && (sessionsOfVariant.get(ex.variantId)?.size ?? 0) < 2,
     zoneOnFiche: p.zoneOnFiche,
     mainMusclesOf: p.mainMusclesOf,
     perSideOf: p.perSideOf,

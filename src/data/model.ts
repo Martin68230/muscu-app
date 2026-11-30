@@ -321,8 +321,9 @@ export interface PlannedExercise {
   /**
    * D26 (core-et-supersets.md SUP-2 point 7), seulement sur la copie du plan d'une séance : superset décidé à la génération mais
    * NON appliqué cette fois-ci, parce qu'un des deux exercices est en étalonnage ou en retour après gêne. Absent sinon.
+   * SUP-12 (core-et-supersets.md §4.6) : 'debutant' = débutant dont un exercice n'a pas encore 2 séances faites seul.
    */
-  pairDeferred?: 'etalonnage' | 'gene' | 'veille' | null;
+  pairDeferred?: 'etalonnage' | 'gene' | 'veille' | 'debutant' | null;
   /**
    * Exercice d'un seul côté (un bras, une jambe, alterné, planche latérale…) qui reste en répétitions ou en durée : une série = les deux côtés,
    * gauche puis droite, avec le même nombre de répétitions (ou la même durée) de chaque côté. Déduit de la variante par `isUnilateral`.

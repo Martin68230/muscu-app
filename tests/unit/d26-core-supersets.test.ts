@@ -13,7 +13,7 @@ import { formAllPairs, type DurSession } from '../../src/generator/duration';
 import { resolveFiche } from '../../src/generator/safety';
 import type { Fiche, GeneratorInput, GenExercise, GenProgram, SlotKey } from '../../src/generator/types';
 import { buildSteps, completeSet, endWarmup, NEUTRAL_CONTEXT, pairsForSession, startSession, type EngineContext } from '../../src/session/engine';
-import { proposeProgression } from '../../src/session/history';
+import { buildEngineContext, proposeProgression } from '../../src/session/history';
 import { readFrontmatter } from '../../tools/validate-fiches.mjs';
 import { FICHES, mk, msgIds } from './generator-helpers';
 import { day as mkDay, ex as mkEx } from './session-helpers';
@@ -334,6 +334,31 @@ describe('T-D26-13 et 22, 23 : lecteur de séance (SUP-2 point 7, SUP-8) et prog
     expect(pairsForSession(d, ctxOf(false, false))).toBe(d);
     expect(pairsForSession(d, ctxOf(false, true)).exercises.map((e) => e.pairDeferred)).toEqual(['gene', 'gene']);
     expect(pairsForSession(d, ctxOf(false, false)).exercises.every((e) => e.supersetGroup === 'A-P1')).toBe(true);
+  });
+
+  // SUP-12 (core-et-supersets.md §4.6, kiné, point bloquant du relecteur) : débutant : paire au plus tôt à la 3e séance de chaque variante ;
+  // tous niveaux : « ça fait mal » sur l'une des 2 dernières séances d'une fiche -> la paire n'est pas jouée.
+  it('SUP-12 : débutant -> paire seulement après 2 séances faites ; douleur sur l’une des 2 dernières séances -> séparés', () => {
+    const d = mkDay([A, B]);
+    const set = (session: number, ex: PlannedExercise, pain = false): SetLog => ({
+      id: `${session}-${ex.variantId}`, sessionId: `s${session}`, movementId: ex.movementId, variantId: ex.variantId, exerciseIndex: 0, setIndex: 0,
+      targetRepsMin: 8, targetRepsMax: 12, reps: 10, loadKg: null, rir: 2, pain, comment: '', completedAt: `2026-11-0${session}T10:00:00.000Z`,
+    } as SetLog);
+    const ctxOf = (sets: SetLog[], beginner: boolean): EngineContext =>
+      buildEngineContext({ sets, equipment: { dumbbellWeightsKg: [], kettlebellWeightsKg: [], platesKg: [] }, pregnant: false, beginner });
+    const one = [set(1, A), set(1, B)];
+    const two = [...one, set(2, A), set(2, B)];
+    // Débutant, 1 séance faite (séance 2) : séparés ; 2 séances faites (séance 3) : paire.
+    expect(pairsForSession(d, ctxOf(one, true)).exercises.map((e) => e.pairDeferred)).toEqual(['debutant', 'debutant']);
+    expect(pairsForSession(d, ctxOf(two, true))).toBe(d);
+    // Non-débutant : paire dès la séance 2 (inchangé).
+    expect(pairsForSession(d, ctxOf(one, false))).toBe(d);
+    // Douleur sur l'avant-dernière séance de A (pas la dernière) : séparés, quel que soit le niveau.
+    const painOld = [set(1, A), set(1, B), set(2, A, true), set(2, B), set(3, A), set(3, B)];
+    for (const beginner of [true, false]) expect(pairsForSession(d, ctxOf(painOld, beginner)).exercises.map((e) => e.pairDeferred)).toEqual(['gene', 'gene']);
+    // Douleur plus ancienne que les 2 dernières séances : paire de nouveau.
+    const painOlder = [...painOld, set(4, A), set(4, B)];
+    expect(pairsForSession(d, ctxOf(painOlder, true))).toBe(d);
   });
 });
 
