@@ -2,8 +2,8 @@
 // Fonctions pures sur une forme minimale de séance, utilisables avec des séances construites à la main (T3c, T25).
 import type { ExerciseRole, ExerciseUnit, Level, WarmupSet } from '../data/model';
 import {
-  ACCESSORY_REMOVAL_ORDER_V2, CORE_OUT_OF_FLOOR_IDS, CORE_REMOVAL_ORDER, CORE_SAFE_FAMILIES, CORE_WHEEL_IDS, HEAVY_TAGS_B1, P3_LEG_ALLOWED_TAGS,
-  SUPERSET_FORBIDDEN_SCHEMAS, SUPERSET_MIN_REST_SEC, SUPERSET_SLOTS, PER_SIDE_VARIANT_IDS, TIME, WARMUP, type CoreFamily,
+  ACCESSORY_REMOVAL_ORDER_V2, CORE_OUT_OF_FLOOR_IDS, CORE_REMOVAL_ORDER, CORE_SAFE_FAMILIES, CORE_WHEEL_IDS, P3_LEG_ALLOWED_TAGS, PAIR_CALF_VARIANT_IDS, PAIR_EXCLUDED_TAGS, PAIR_FIXED_STATION_TAGS, PAIR_BEGINNER_DUMBBELL_SLOTS, PAIR_BEGINNER_TAGS, PAIR_HIGH_PULL_PREFIXES, PAIR_REAR_DELT_IDS, PAIR_REAR_DELT_VARIANT_IDS, PAIR_TRICEPS_EXCLUDED_VARIANTS, PAIR_UNSTABLE_TAGS,
+  SUPERSET_BEGINNER_MIN_REST_SEC, SUPERSET_FORBIDDEN_SCHEMAS, SUPERSET_MIN_REST_SEC, SUPERSET_SLOTS, PER_SIDE_VARIANT_IDS, TIME, WARMUP, type CoreFamily,
 } from './config';
 import { TYPE_NOYAU, typeOf } from './split';
 import type { SlotKey } from './types';
@@ -34,6 +34,10 @@ export interface DurExercise {
   coreFamily?: CoreFamily | null;
   niveau?: Level;
   backLoaded?: boolean;
+  /** SUP-11 point 4 : zones pour lesquelles la fiche a une ligne de sécurité (inconnu + zone déclarée = jamais apparié). */
+  zonesFiche?: string[];
+  /** SUP-11 point 5 : muscles secondaires (inconnus = jamais apparié hors core). */
+  musclesSecondaires?: string[];
 }
 export interface DurSession<E extends DurExercise = DurExercise> {
   /** 'A' | 'B' | 'C' (corps entier) ou '<TYPE>-<gabarit>' (D25 : HAUT-A, BAS-B…). */
@@ -47,6 +51,8 @@ export interface DurSession<E extends DurExercise = DurExercise> {
   veille?: string[] | null;
   level: Level;
   pregnant: boolean;
+  /** SUP-11 point 4 : zones déclarées par la personne (hors grossesse) ; absent = aucune. */
+  zonesDeclarees?: string[];
   exercises: E[];
   e1Sec: number;
   e2Count: number;
@@ -111,41 +117,84 @@ export function pairRestSec(u: readonly Pick<DurExercise, 'restSec'>[]): number 
   return u.length > 1 ? Math.max(rest, SUPERSET_MIN_REST_SEC) : rest;
 }
 
-/** D26 : paires fermées P1 et P3 (P2 supprimée, P4 barrée : core-et-supersets.md §4.1). */
-export type PairId = 'P1' | 'P3';
-const PAIRS: { id: PairId; a: SlotKey; b: SlotKey }[] = [
-  { id: 'P1', a: 'poussee_2', b: 'tirage_2' },
-  { id: 'P3', a: 'jambes_2', b: 'tronc' },
+/**
+ * D26 + SUP-11 (30/11/2026, avis coach + kine, core-et-supersets.md §4.5) : paires fermées. P1 élargie aux emplacements de volume
+ * (poussée horizontale + tirage), P3 inchangée, P5 biceps + triceps, P6 deltoïde (latéral ou postérieur) + mollets. P2 supprimée,
+ * P4 barrée ; P7 (leg extension + leg curl à la machine, accepté sous conditions par le kiné) pas codée : aucune fiche d'extension
+ * des jambes à la machine. P8 à P12 (2e avis coach + kine, 30/11/2026) : isolation + accessoire de la même séance, essayées APRÈS les
+ * paires antagonistes (le générateur place au plus une isolation par séance : P5 / P6 sont rares).
+ */
+export type PairId = 'P1' | 'P3' | 'P5' | 'P6' | 'P8' | 'P9' | 'P10' | 'P11' | 'P12' | 'P13' | 'P14';
+interface PairDef {
+  id: PairId;
+  a: readonly SlotKey[];
+  b: readonly SlotKey[];
+  /** Zones déclarées (tout niveau) qui interdisent la paire, même si la fiche n'a pas de ligne pour elles (kine, SUP-11 point 4c). */
+  zones: readonly string[];
+}
+const PUSH_ACC: readonly SlotKey[] = ['poussee_2', 'poussee_3', 'poussee_4'];
+const PULL_ACC: readonly SlotKey[] = ['tirage_2', 'tirage_3', 'tirage_4'];
+const PAIRS: readonly PairDef[] = [
+  { id: 'P1', a: ['poussee_2', 'poussee_3', 'poussee_4'], b: ['tirage_2', 'tirage_3', 'tirage_4'], zones: [] },
+  { id: 'P3', a: ['jambes_2'], b: ['tronc'], zones: [] },
+  { id: 'P5', a: ['iso_biceps'], b: ['iso_triceps'], zones: ['coude', 'poignet'] },
+  { id: 'P6', a: ['iso_deltoide_lateral', 'iso_deltoide_posterieur'], b: ['iso_mollets'], zones: ['epaule', 'cheville'] },
+  { id: 'P8', a: ['iso_biceps'], b: PUSH_ACC, zones: ['coude', 'poignet'] },
+  { id: 'P9', a: ['iso_triceps'], b: PULL_ACC, zones: ['coude', 'poignet'] },
+  { id: 'P10', a: ['iso_deltoide_posterieur'], b: PUSH_ACC, zones: ['epaule'] },
+  { id: 'P11', a: ['iso_deltoide_lateral'], b: PULL_ACC, zones: ['epaule'] },
+  { id: 'P12', a: ['iso_mollets'], b: [...PUSH_ACC, ...PULL_ACC], zones: ['cheville'] },
+  // SUP-12 (décision de l'utilisateur, 30/11/2026) : pectoraux + triceps, dos + biceps (même chaîne : muscle principal commun toujours refusé).
+  { id: 'P13', a: PUSH_ACC, b: ['iso_triceps'], zones: ['coude', 'poignet'] },
+  { id: 'P14', a: PULL_ACC, b: ['iso_biceps'], zones: ['coude', 'poignet'] },
 ];
+const PAIR_ORDER: readonly PairId[] = ['P1', 'P3', 'P5', 'P6', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14'];
+/** SUP-12 : paires permises à un débutant : poussée + tirage, biceps + triceps (kine), pecs + triceps, dos + biceps (utilisateur) ; P8 / P9 retirées (relecteur : sans avis du kiné). */
+const BEGINNER_PAIRS: readonly PairId[] = ['P1', 'P5', 'P13', 'P14'];
+const ISO_SLOTS: readonly SlotKey[] = ['iso_biceps', 'iso_triceps', 'iso_deltoide_lateral', 'iso_deltoide_posterieur', 'iso_mollets'];
+/** P8, P10 : la poussée accessoire est horizontale (`poussee_h`), comme P1. */
+/** Paires avec une isolation (relecteur 30/11/2026) : les DEUX exercices ont une ligne dos « garder » (jamais un kickback ni un rowing penché). */
+const ISO_PAIRS: readonly PairId[] = ['P5', 'P6', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14'];
+const PUSH_PAIRS: readonly PairId[] = ['P1', 'P8', 'P10', 'P12', 'P13'];
 const LEG_SLOTS: readonly SlotKey[] = ['jambes_genou', 'jambes_2'];
+const PAIR_REAR_DELT_VARIANTS_OK = (e: DurExercise): boolean => {
+  const id = e.ficheId ?? '';
+  if (!PAIR_REAR_DELT_IDS.includes(id)) return false;
+  const only = PAIR_REAR_DELT_VARIANT_IDS[id];
+  return !only || only.includes(e.variantId ?? '');
+};
+const isFixed = (e: DurExercise) => e.tags!.some((t) => PAIR_FIXED_STATION_TAGS.includes(t));
 
-/** SUP-0 : un exercice peut-il entrer dans une paire ? (définition fermée ; tout ce qui échoue est interdit, SUP-3). */
+/** SUP-0 + SUP-11 : un exercice peut-il entrer dans une paire ? (définition fermée ; tout ce qui échoue est interdit, SUP-3). */
 export function pairEligible(e: DurExercise): boolean {
-  if (!SUPERSET_SLOTS.includes(e.slot)) return false; // point 1 : accessoires seulement (jamais pilier, charnière, tirage_1)
+  if (!SUPERSET_SLOTS.includes(e.slot)) return false; // point 1 : accessoires seulement (jamais pilier, charnière, tirage_1, jambes_3/4)
   if (e.capped || e.adaptations.length > 0 || e.replaces) return false; // point 5, SUP-2 point 5, SUP-9
   if (!e.tags || !e.schema) return false; // matériel ou schéma inconnu : jamais apparié (lecture prudente)
-  if (e.tags.some((t) => HEAVY_TAGS_B1.includes(t))) return false; // point 2 : liste B1
-  if (SUPERSET_FORBIDDEN_SCHEMAS.includes(e.schema)) return false; // point 3 : poussee_v, saut, porte, cardio
+  if (!e.musclesPrincipaux.length) return false; // SUP-11 point 5 : muscles inconnus : refus
+  if (e.tags.some((t) => PAIR_EXCLUDED_TAGS.includes(t))) return false; // point 2 : liste B1 sans machine ni poulie (SUP-11)
+  // SUP-11 point 2 : machine ou poulie seulement si la ligne dos de la fiche est « garder » (jamais tirage buste penché, ni charge sur l'axe).
+  if (isFixed(e) && e.backLoaded !== false) return false;
+  // Point 3 : poussee_v, saut, porte, cardio ; seule exception : l'élévation latérale de l'emplacement iso_deltoide_lateral (SUP-11).
+  if (SUPERSET_FORBIDDEN_SCHEMAS.includes(e.schema) && !(e.slot === 'iso_deltoide_lateral' && e.schema === 'poussee_v')) return false;
+  // P6, P12 : mollets assis ou au poids du corps avec appui, liste fermée de variantes (jamais debout chargé, sac à dos compris).
+  if (e.slot === 'iso_mollets' && !PAIR_CALF_VARIANT_IDS.includes(e.variantId ?? '')) return false;
+  if (e.slot === 'iso_deltoide_posterieur' && !PAIR_REAR_DELT_VARIANTS_OK(e)) return false; // kine : oiseau buste penché exclu
+  if (e.slot === 'iso_triceps' && PAIR_TRICEPS_EXCLUDED_VARIANTS.includes(e.variantId ?? '')) return false; // kine : jamais au-dessus de la tête
   if (e.niveau === 'avance') return false; // SUP-3 : niveau avancé
   if (e.ficheId && CORE_OUT_OF_FLOOR_IDS.includes(e.ficheId)) return false; // inventaire : extension-dorsale-ballon jamais en paire
   return true;
 }
 
-/** V-SUP resserré par D26 (SUP-0 à SUP-5, SUP-9) : paire permise ? */
-export function canPair(s: DurSession, id: PairId): boolean {
-  if (s.pregnant) return false; // SUP-9
-  if (s.level === 'debutant') return false; // SUP-4 : aucun superset pour un débutant
-  if (s.veille === null) return false; // SUP-10 : veille inconnue -> pas de paire (lecture prudente)
-  const p = PAIRS.find((x) => x.id === id)!;
-  const a = s.exercises.find((e) => e.slot === p.a);
-  const b = s.exercises.find((e) => e.slot === p.b);
-  if (!a || !b || a.supersetGroup || b.supersetGroup) return false;
+/** Règles de paire entre deux exercices donnés (a dans les emplacements A de la paire, b dans ceux de B). */
+function pairOk(s: DurSession, p: PairDef, a: DurExercise, b: DurExercise): boolean {
+  if (a.supersetGroup || b.supersetGroup) return false;
   if (!pairEligible(a) || !pairEligible(b)) return false;
   if (LEG_SLOTS.includes(a.slot) && LEG_SLOTS.includes(b.slot)) return false; // SUP-2 point 2
   if (a.musclesPrincipaux.some((m) => b.musclesPrincipaux.includes(m))) return false; // SUP-1 (OK, S-SUP)
   // SUP-10 : aucun muscle principal de la paire n'est muscle principal d'un exercice de la séance de la veille.
   if (s.veille && [...a.musclesPrincipaux, ...b.musclesPrincipaux].some((m) => s.veille!.includes(m))) return false;
-  if (a.schema === b.schema) return false; // SUP-5
+  // SUP-5 : jamais deux exercices du même schéma, sauf un exercice d'isolation (P13 développé + extension triceps, P14 tirage + curl).
+  if (a.schema === b.schema && !ISO_SLOTS.includes(a.slot) && !ISO_SLOTS.includes(b.slot)) return false;
   if (a.coreFamily && b.coreFamily) return false; // SUP-2 points 3 et 4 : core + core, même famille
   const core = a.coreFamily ? a : b.coreFamily ? b : null;
   if (core) {
@@ -155,30 +204,84 @@ export function canPair(s: DurSession, id: PairId): boolean {
     if (!CORE_SAFE_FAMILIES.includes(core.coreFamily!) || CORE_WHEEL_IDS.includes(core.ficheId ?? '')) return false;
     if (other.schema === 'charniere' || (other.ficheId ?? '').startsWith('rowing') || other.backLoaded !== false) return false;
   }
-  if (id === 'P1' && a.schema !== 'poussee_h') return false; // P1 : poussée horizontale ou inclinée, jamais poussee_v
+  // SUP-12 (décision de l'utilisateur, 30/11/2026) : refus « principal de l'un = secondaire de l'autre » et « même prise » retirés ;
+  // seuls restent le muscle PRINCIPAL commun (SUP-1) et la zone blessée portée par les deux fiches (ci-dessous).
+  // SUP-11 point 6 (coach) : matériel proche : au plus une station fixe (machine ou poulie), sauf poulie + poulie.
+  if (isFixed(a) && isFixed(b) && (a.tags!.includes('machine') || b.tags!.includes('machine'))) return false;
+  // SUP-11 point 4 (kine) : zone déclarée (tout niveau, même case « garder ») portée par les deux fiches, ou zone de la paire : refus.
+  const zones = s.zonesDeclarees ?? [];
+  if (zones.length) {
+    if (!a.zonesFiche || !b.zonesFiche) return false; // inconnu : lecture prudente
+    if (zones.some((z) => a.zonesFiche!.includes(z) && b.zonesFiche!.includes(z))) return false;
+    if (zones.some((z) => p.zones.includes(z))) return false;
+  }
+  // P1, P8, P10, P12 : la poussée accessoire est horizontale ou inclinée, jamais poussee_v.
+  if (PUSH_PAIRS.includes(p.id) && [a, b].some((e) => PUSH_ACC.includes(e.slot) && e.schema !== 'poussee_h')) return false;
+  // P11 (coach) : jamais un tirage haut ou vers le visage avec l'élévation latérale (deltoïde et trapèze déjà sollicités).
+  if (p.id === 'P11' && PAIR_HIGH_PULL_PREFIXES.some((x) => (b.ficheId ?? '').startsWith(x))) return false;
+  // P5, P6, P8 à P12 (relecteur) : les deux exercices ont une ligne dos « garder » (jamais un kickback ni un rowing penché).
+  if (ISO_PAIRS.includes(p.id) && (a.backLoaded !== false || b.backLoaded !== false)) return false;
+  // P6, P12 (kine, relecteur) : mollet fatigué = appui moins sûr : l'autre exercice n'est jamais instable (porte, sangles).
+  if ((p.id === 'P6' || p.id === 'P12') && [a, b].some((e) => e.slot !== 'iso_mollets' && e.tags!.some((t) => PAIR_UNSTABLE_TAGS.includes(t)))) return false;
+  // P12 (coach + kine) : mollet fatigué = appui moins sûr : jamais avec un tirage ou une poussée instable (porte, sangles) ni penché.
+  if (p.id === 'P12' && (b.tags!.some((t) => PAIR_UNSTABLE_TAGS.includes(t)) || b.backLoaded !== false)) return false;
+  // SUP-12 : débutant : paires du haut du corps seulement, exercices simples, stables et guidés (liste de matériel fermée, haltères seulement
+  // en curl / extension triceps), ligne dos « garder », aucune zone déclarée (kine).
+  if (s.level === 'debutant') {
+    if (!BEGINNER_PAIRS.includes(p.id) || zones.length) return false;
+    for (const e of [a, b]) {
+      if (e.backLoaded !== false || e.niveau !== 'debutant') return false;
+      if (!e.tags!.every((t) => PAIR_BEGINNER_TAGS.includes(t))) return false;
+      if (e.tags!.includes('halteres') && !PAIR_BEGINNER_DUMBBELL_SLOTS.includes(e.slot)) return false;
+    }
+  }
   // P3 plus strict que SUP-0 : jambes_2 au poids du corps ou à l'élastique seulement (aucune charge, haltères compris).
-  if (id === 'P3' && (a.chargeable || !a.tags!.every((t) => P3_LEG_ALLOWED_TAGS.includes(t)))) return false;
+  if (p.id === 'P3' && (a.chargeable || !a.tags!.every((t) => P3_LEG_ALLOWED_TAGS.includes(t)))) return false;
   return true;
+}
+
+/** Première paire (a, b) permise pour cette définition, dans l'ordre de la séance. */
+function findPair<E extends DurExercise>(s: DurSession<E>, p: PairDef): [E, E] | null {
+  if (s.pregnant) return null; // SUP-9
+  // SUP-4 levé par SUP-12 (décision de l'utilisateur, 30/11/2026) : débutant permis sous les conditions de pairOk.
+  if (s.veille === null) return null; // SUP-10 : veille inconnue -> pas de paire (lecture prudente)
+  for (const a of s.exercises) {
+    if (!p.a.includes(a.slot)) continue;
+    for (const b of s.exercises) if (b !== a && p.b.includes(b.slot) && pairOk(s, p, a, b)) return [a, b];
+  }
+  return null;
+}
+
+/** V-SUP resserré par D26 (SUP-0 à SUP-5, SUP-9) et élargi par SUP-11 : une paire de ce type est-elle possible ? */
+export function canPair(s: DurSession, id: PairId): boolean {
+  return findPair(s, PAIRS.find((x) => x.id === id)!) !== null;
 }
 
 function formPair<E extends DurExercise>(s: DurSession<E>, id: PairId): boolean {
-  if (!canPair(s, id)) return false;
-  const p = PAIRS.find((x) => x.id === id)!;
-  const g = `${s.label}-${id}`;
-  s.exercises = s.exercises.map((e) => (e.slot === p.a || e.slot === p.b ? { ...e, supersetGroup: g } : e));
+  const found = findPair(s, PAIRS.find((x) => x.id === id)!);
+  if (!found) return false;
+  const [a, b] = found;
+  // Nom libre (formAllPairs est rappelé après les ajouts et les plafonds : jamais deux paires du même nom).
+  const used = new Set(s.exercises.map((e) => e.supersetGroup));
+  let n = 1;
+  while (used.has(n === 1 ? `${s.label}-${id}` : `${s.label}-${id}-${n}`)) n++;
+  const g = n === 1 ? `${s.label}-${id}` : `${s.label}-${id}-${n}`;
+  // SUP-12 (kine) : débutant : repos de la paire d'au moins 90 s (repos de la paire = le plus long des deux, pairRestSec).
+  const minRest = s.level === 'debutant' ? SUPERSET_BEGINNER_MIN_REST_SEC : 0;
+  const A = { ...a, supersetGroup: g, restSec: Math.max(a.restSec, minRest) };
+  const B = { ...b, supersetGroup: g, restSec: Math.max(b.restSec, minRest) };
   // La paire garde la place du premier exercice (V-ORDRE).
-  const first = s.exercises.findIndex((e) => e.slot === p.a);
-  const second = s.exercises.find((e) => e.slot === p.b)!;
-  const rest = s.exercises.filter((e) => e.slot !== p.b);
-  rest.splice(rest.findIndex((e) => e.slot === p.a) + 1, 0, second);
-  if (first >= 0) s.exercises = rest;
+  const rest = s.exercises.filter((e) => e !== a && e !== b);
+  const at = s.exercises.filter((e, i) => e !== b && i < s.exercises.indexOf(a)).length;
+  rest.splice(at, 0, A, B);
+  s.exercises = rest;
   return true;
 }
 
-/** Forme P1 puis P3 si permises (option « gagner du temps »). */
+/** Forme les paires dans l'ordre PAIR_ORDER (antagonistes d'abord) si permises (option « gagner du temps ») ; plusieurs paires d'un même type si la séance le permet. */
 export function formAllPairs<E extends DurExercise>(s: DurSession<E>): DurSession<E> {
   const c = { ...s, exercises: [...s.exercises] };
-  for (const id of ['P1', 'P3'] as const) formPair(c, id);
+  for (const id of PAIR_ORDER) while (formPair(c, id));
   return c;
 }
 

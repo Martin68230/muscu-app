@@ -501,7 +501,7 @@ export function createSession(input0: GeneratorInput, request: CreateSessionRequ
     const exs = sorted();
     if (!ctx.gagnerDuTemps || !exs.length) return exs;
     const dur: DurSession<CreatedExercise> = {
-      label: 'A', days: 1, veille: context.veilleMuscles ? [...context.veilleMuscles] : null, level: ctx.level, pregnant: ctx.pregnant, exercises: exs, e1Sec: 0, e2Count: 0,
+      label: 'A', days: 1, veille: context.veilleMuscles ? [...context.veilleMuscles] : null, level: ctx.level, pregnant: ctx.pregnant, zonesDeclarees: ctx.zones.filter((z) => !z.isG).map((z) => z.key), exercises: exs, e1Sec: 0, e2Count: 0,
     };
     return formAllPairs(dur).exercises;
   };
@@ -510,7 +510,7 @@ export function createSession(input0: GeneratorInput, request: CreateSessionRequ
   const strengthSec = (): number => {
     const exs = arranged();
     if (!exs.length) return 0;
-    return estimerDuree({ label: 'A', days: 1, veille: context.veilleMuscles ? [...context.veilleMuscles] : null, level: ctx.level, pregnant: ctx.pregnant, exercises: exs, e1Sec: 0, e2Count: 0 });
+    return estimerDuree({ label: 'A', days: 1, veille: context.veilleMuscles ? [...context.veilleMuscles] : null, level: ctx.level, pregnant: ctx.pregnant, zonesDeclarees: ctx.zones.filter((z) => !z.isG).map((z) => z.key), exercises: exs, e1Sec: 0, e2Count: 0 });
   };
   const totalSec = (): number => (warmupMin + cooldownMin + plioMin()) * 60 + strengthSec();
   const limitSec = (): number => (D - C.marginMin) * 60;

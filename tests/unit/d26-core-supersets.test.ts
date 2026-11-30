@@ -6,14 +6,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { InjuryZone, PlannedExercise, SetLog, WorkoutSession } from '../../src/data/model';
 import { generateProgram } from '../../src/generator';
-import { CORE_CF1_DYNAMIC_IDS, CORE_WHEEL_IDS, HEAVY_TAGS_B1, type CoreFamily } from '../../src/generator/config';
+import { CORE_CF1_DYNAMIC_IDS, CORE_WHEEL_IDS, HEAVY_TAGS_B1, PAIR_EXCLUDED_TAGS, SUPERSET_SLOTS, type CoreFamily } from '../../src/generator/config';
 import { buildCtx, isChargeable } from '../../src/generator/context';
 import { buildExercise } from '../../src/generator/dose';
 import { formAllPairs, type DurSession } from '../../src/generator/duration';
 import { resolveFiche } from '../../src/generator/safety';
 import type { Fiche, GeneratorInput, GenExercise, GenProgram, SlotKey } from '../../src/generator/types';
 import { buildSteps, completeSet, endWarmup, NEUTRAL_CONTEXT, pairsForSession, startSession, type EngineContext } from '../../src/session/engine';
-import { proposeProgression } from '../../src/session/history';
+import { buildEngineContext, proposeProgression } from '../../src/session/history';
 import { readFrontmatter } from '../../tools/validate-fiches.mjs';
 import { FICHES, mk, msgIds } from './generator-helpers';
 import { day as mkDay, ex as mkEx } from './session-helpers';
@@ -193,7 +193,8 @@ describe('T-D26-01 à 06 : plancher, familles, retrait, place, plafonds, débuta
 });
 
 describe('T-D26-07 à 12 : supersets (SUP-0 à SUP-6)', () => {
-  const ACC = ['poussee_2', 'tirage_2', 'jambes_2', 'tronc'];
+  // SUP-11 (30/11/2026) : emplacements de volume et d'isolation ajoutés ; machine et poulie admises (ligne dos « garder », supersets-sup11.test.ts).
+  const ACC = SUPERSET_SLOTS;
   it('T-D26-07 / 08 / 09 / 17 : paires éligibles (SUP-0), jamais lourdes, valides (SUP-1, SUP-2, SUP-5)', () => {
     let n = 0;
     for (const input of [PR.B({ fiches: FIX_BH() }), PR.B({ fiches: FIX_BL() }), PR.C(), PR.E(), PR.F(), PR.D()]) {
@@ -201,8 +202,10 @@ describe('T-D26-07 à 12 : supersets (SUP-0 à SUP-6)', () => {
         n++;
         for (const e of [a, b]) {
           expect(ACC).toContain(e.slot);
-          expect(e.tags.some((t) => HEAVY_TAGS_B1.includes(t))).toBe(false);
-          expect(['poussee_v', 'saut', 'porte', 'cardio']).not.toContain(e.schema);
+          expect(e.tags.some((t) => PAIR_EXCLUDED_TAGS.includes(t))).toBe(false);
+          if (e.tags.some((t) => HEAVY_TAGS_B1.includes(t))) expect(e.backLoaded).toBe(false);
+          if (e.schema === 'poussee_v') expect(e.slot).toBe('iso_deltoide_lateral');
+          expect(['saut', 'porte', 'cardio']).not.toContain(e.schema);
           expect(e.niveau).not.toBe('avance');
           expect(e.capped || e.adaptations.length > 0).toBe(false);
         }
@@ -215,9 +218,11 @@ describe('T-D26-07 à 12 : supersets (SUP-0 à SUP-6)', () => {
     expect(n).toBeGreaterThan(0); // au moins une paire (PR-C ou PR-F) ; une salle sans paire n'est pas une erreur
   });
 
-  it('T-D26-10 / 11a : aucune paire pour un débutant (PR-A) ni en grossesse (PR-G)', () => {
-    for (const days of [2, 3]) for (const dur of [20, 30, 45, 60]) expect(pairsOf(prog(PR.A({ days, dur })))).toEqual([]);
-    expect(pairsOf(prog(withTags(PR.A({ dur: 60 }), ['elastique', 'halteres', 'banc'])))).toEqual([]);
+  it('T-D26-10 / 11a : débutant (PR-A) : paires sûres seulement (SUP-12) ; grossesse (PR-G) : aucune paire', () => {
+    // SUP-12 (30/11/2026, décision de l'utilisateur) : débutant : paires du haut du corps seulement, repos >= 90 s, matériel simple (supersets-sup11.test.ts).
+    const safe = (p: GenProgram) => pairsOf(p).every(([a, b]) => [a, b].every((e) => e.backLoaded === false && e.restSec >= 90 && !['jambes_2', 'tronc'].includes(e.slot)));
+    for (const days of [2, 3]) for (const dur of [20, 30, 45, 60]) expect(safe(prog(PR.A({ days, dur })))).toBe(true);
+    expect(safe(prog(withTags(PR.A({ dur: 60 }), ['elastique', 'halteres', 'banc'])))).toBe(true);
     expect(pairsOf(prog(PR.G()))).toEqual([]);
     expect(pairsOf(prog(PR.G('intermediaire')))).toEqual([]);
   });
@@ -329,6 +334,31 @@ describe('T-D26-13 et 22, 23 : lecteur de séance (SUP-2 point 7, SUP-8) et prog
     expect(pairsForSession(d, ctxOf(false, false))).toBe(d);
     expect(pairsForSession(d, ctxOf(false, true)).exercises.map((e) => e.pairDeferred)).toEqual(['gene', 'gene']);
     expect(pairsForSession(d, ctxOf(false, false)).exercises.every((e) => e.supersetGroup === 'A-P1')).toBe(true);
+  });
+
+  // SUP-12 (core-et-supersets.md §4.6, kiné, point bloquant du relecteur) : débutant : paire au plus tôt à la 3e séance de chaque variante ;
+  // tous niveaux : « ça fait mal » sur l'une des 2 dernières séances d'une fiche -> la paire n'est pas jouée.
+  it('SUP-12 : débutant -> paire seulement après 2 séances faites ; douleur sur l’une des 2 dernières séances -> séparés', () => {
+    const d = mkDay([A, B]);
+    const set = (session: number, ex: PlannedExercise, pain = false): SetLog => ({
+      id: `${session}-${ex.variantId}`, sessionId: `s${session}`, movementId: ex.movementId, variantId: ex.variantId, exerciseIndex: 0, setIndex: 0,
+      targetRepsMin: 8, targetRepsMax: 12, reps: 10, loadKg: null, rir: 2, pain, comment: '', completedAt: `2026-11-0${session}T10:00:00.000Z`,
+    } as SetLog);
+    const ctxOf = (sets: SetLog[], beginner: boolean): EngineContext =>
+      buildEngineContext({ sets, equipment: { dumbbellWeightsKg: [], kettlebellWeightsKg: [], platesKg: [] }, pregnant: false, beginner });
+    const one = [set(1, A), set(1, B)];
+    const two = [...one, set(2, A), set(2, B)];
+    // Débutant, 1 séance faite (séance 2) : séparés ; 2 séances faites (séance 3) : paire.
+    expect(pairsForSession(d, ctxOf(one, true)).exercises.map((e) => e.pairDeferred)).toEqual(['debutant', 'debutant']);
+    expect(pairsForSession(d, ctxOf(two, true))).toBe(d);
+    // Non-débutant : paire dès la séance 2 (inchangé).
+    expect(pairsForSession(d, ctxOf(one, false))).toBe(d);
+    // Douleur sur l'avant-dernière séance de A (pas la dernière) : séparés, quel que soit le niveau.
+    const painOld = [set(1, A), set(1, B), set(2, A, true), set(2, B), set(3, A), set(3, B)];
+    for (const beginner of [true, false]) expect(pairsForSession(d, ctxOf(painOld, beginner)).exercises.map((e) => e.pairDeferred)).toEqual(['gene', 'gene']);
+    // Douleur plus ancienne que les 2 dernières séances : paire de nouveau.
+    const painOlder = [...painOld, set(4, A), set(4, B)];
+    expect(pairsForSession(d, ctxOf(painOlder, true))).toBe(d);
   });
 });
 

@@ -117,6 +117,10 @@ export interface EngineContext {
   echelonInfo?(ex: PlannedExercise): EchelonInfo | null;
   /** D26 (SUP-2 point 7) : retour après gêne (la dernière séance de cette fiche a eu « ça fait mal ») : nouvel étalonnage (R7). */
   afterPain?(ex: PlannedExercise): boolean;
+  /** SUP-12 (kine) : « ça fait mal » sur l'une des 2 dernières séances de cette fiche : jamais en paire (tous niveaux). */
+  painRecent?(ex: PlannedExercise): boolean;
+  /** SUP-12 (kine) : débutant (ou niveau inconnu) dont cette variante n'a pas encore 2 séances faites : paire au plus tôt à la 3e séance. */
+  pairNotReady?(ex: PlannedExercise): boolean;
   /** adaptation-regles.md §5 [kine] : gel douleur sur une zone de la fiche : aucune montée d'étalonnage (charge ou échelon). */
   raiseFrozen?(ex: PlannedExercise): boolean;
   /** D26 (SUP-8 point 2) : la fiche de l'exercice porte une ligne pour cette zone (quelle que soit la case). Absent : inconnu. */
@@ -164,7 +168,9 @@ export function pairsForSession(day: ProgramDay, ctx: EngineContext, opts: { vei
   let exercises = day.exercises;
   for (const g of groups) {
     const members = exercises.filter((e) => e.supersetGroup === g);
-    const why = members.some(calibrating) ? 'etalonnage' : members.some((e) => !!ctx.afterPain?.(e)) ? 'gene' : veilleBlocks(members) ? 'veille' : null;
+    // SUP-12 (kine, relecteur) : douleur sur l'une des 2 dernières séances d'un membre -> 'gene' ; débutant sans 2 séances faites -> 'debutant'.
+    const pain = members.some((e) => !!ctx.afterPain?.(e) || !!ctx.painRecent?.(e));
+    const why = members.some(calibrating) ? 'etalonnage' : pain ? 'gene' : members.some((e) => !!ctx.pairNotReady?.(e)) ? 'debutant' : veilleBlocks(members) ? 'veille' : null;
     if (!why) continue;
     exercises = exercises.map((e) => (e.supersetGroup === g ? { ...e, supersetGroup: null, pairDeferred: why } : e));
   }

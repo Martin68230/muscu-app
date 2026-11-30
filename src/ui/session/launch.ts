@@ -220,6 +220,8 @@ export async function loadPlayerData(fiches: Fiche[], profile: Profile, excludeS
     },
     zonesOfMovement,
     sessions,
+    // SUP-12 : niveau inconnu (profil incomplet) = lecture prudente, comme un débutant.
+    beginner: !loaded || !loaded.input.profile.level || loaded.input.profile.level === 'debutant',
   });
   const heavyDayOf = (ex: PlannedExercise): boolean => {
     const days = active?.days.filter((d) => d.exercises.some((e) => e.movementId === ex.movementId)) ?? [];

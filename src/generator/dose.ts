@@ -221,6 +221,7 @@ export function buildExercise(c: Candidate, slot: SlotKey, tier: Tier, ctx: Ctx)
     tags: c.variant.tags,
     coreFamily: coreFamilyOf(c.fiche),
     niveau: c.variant.niveau,
+    zonesFiche: Object.keys(c.fiche.securite.zones),
     backLoaded: !!c.fiche.securite.zones.dos && caseFor(c.fiche, { key: 'dos', level: 1, isG: false }).action !== 'garder',
   };
   // D26 (CORE-SEC-3) : plafonds de la table dos par famille (maintien, répétitions par côté, capped) : ne font que baisser.

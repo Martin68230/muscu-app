@@ -201,6 +201,8 @@ export interface GenExercise extends PlannedExercise {
   niveau: Level;
   /** D26 (SUP-2 point 4) : la fiche a une ligne `dos` dont la case du niveau 1 n'est pas `garder` (lecture de `dev`). */
   backLoaded: boolean;
+  /** SUP-11 point 4 : zones pour lesquelles la fiche a une ligne de sécurité. */
+  zonesFiche?: string[];
   /** Ligne courte « Charge maintenue : gêne {zone} » (§6.8 point 1g), ou null. */
   cappedLabel: string | null;
   /** R-REPS (repetitions-regles.md §4, traction) : séries au plus (classe D1-D4, traction), que V-VOL ne dépasse jamais. */
