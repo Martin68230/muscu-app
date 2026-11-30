@@ -49,13 +49,28 @@ describe('intensifyOptions (INT-9, INT-10, INT-15, INT-16)', () => {
     expect(kinds({ tags: ['barre_traction'], loadKg: null, easierVersion: true })).toEqual(['tempo', 'pause']);
   });
   it('[kine] poids libres : pas de dégressive au-dessus de la tête, charnière, squat, fente, rowing, schéma inconnu ; charnière sans pause', () => {
-    for (const schema of ['poussee_v', 'squat', 'fente', 'tirage_h', undefined]) expect(kinds({ schema })).toEqual(['tempo', 'pause']);
+    for (const schema of ['poussee_v', 'squat', 'fente', 'tirage_h']) expect(kinds({ schema })).toEqual(['tempo', 'pause']);
+    expect(kinds({ schema: undefined })).toEqual(['tempo']);
     expect(kinds({ schema: 'charniere' })).toEqual(['tempo']);
     expect(kinds({ schema: 'poussee_v', tags: ['machine'] })).toEqual(['tempo', 'pause', 'degressive']);
   });
   it('swing kettlebell et anneaux : rien / pas de dégressive', () => {
     expect(kinds({ movementId: 'swing-a-la-kettlebell', tags: ['kettlebell'] })).toEqual([]);
     expect(kinds({ tags: ['anneaux'], loadKg: null, loads: [], easierVersion: true })).toEqual(['tempo', 'pause']);
+  });
+  it('INT-20 : phase lente et position de pause selon le schéma', () => {
+    const labels = (schema: string | undefined, tags: string[] = ['machine']) => intensifyOptions(opt({ schema, tags })).filter((o) => o.kind !== 'degressive').map((o) => o.label);
+    expect(labels('poussee_h')).toEqual(['Descente lente', 'Pause en bas']);
+    expect(labels('tirage_h')).toEqual(['Retour lent', 'Pause en haut']);
+    expect(labels('tirage_v')).toEqual(['Descente lente', 'Pause en haut']);
+    expect(labels('anti_rotation')).toEqual(['Montée lente', 'Pause en haut']);
+    expect(labels('cheville_mollet')).toEqual(['Descente lente', 'Pause en haut']);
+    expect(labels('rotation')).toEqual(['Effort lent']);
+    expect(labels('charniere')).toEqual(['Descente lente']);
+    expect(labels('squat', ['barre', 'disques'])).toEqual(['Descente lente']);
+    expect(labels(undefined)).toEqual(['Effort lent']);
+    for (const schema of ['gainage', 'porte', 'mobilite', 'cardio', 'saut']) expect(kinds({ schema })).toEqual([]);
+    for (const o of intensifyOptions(opt({ schema: 'squat' }))) if (o.kind === 'pause') expect(o.text).toMatch(/respirer/);
   });
   it('unilatéral chargé : pas de dégressive (INT-9)', () => {
     expect(kinds({ perSide: true })).toEqual(['tempo', 'pause']);
