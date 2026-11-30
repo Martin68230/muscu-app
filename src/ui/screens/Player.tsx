@@ -359,7 +359,11 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
       } else if (s && s.loadKg !== null && input.loadKg != null && s.loadKg !== input.loadKg) {
         const d = Math.abs(s.loadKg - input.loadKg);
         setSuggestion({ exercise: r.entry.exercise, text: s.loadKg > input.loadKg ? loadMoreText(d) : loadLessText(d) });
-      } else if (s && s.action === 'garder') setSuggestion({ exercise: r.entry.exercise, text: r.waitClean ? PROGRESSION_TEXT.attenteSerie : PROGRESSION_TEXT.garder });
+      } else if (s && s.action === 'garder') {
+        const sansCharge = s.loadKg === null && s.echelon !== null;
+        const text = r.echelonTop ? PROGRESSION_TEXT.sommetVersion : r.waitClean ? PROGRESSION_TEXT.attenteSerie : sansCharge ? PROGRESSION_TEXT.garderVersionSeule : PROGRESSION_TEXT.garder;
+        setSuggestion({ exercise: r.entry.exercise, text });
+      }
       else setSuggestion(null);
     });
 

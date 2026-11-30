@@ -30,6 +30,10 @@ export const PROGRESSION_TEXT = {
   sommet: 'Tu es au plus lourd de ton matériel : garde cette charge, sans dépasser le nombre de répétitions prévu.',
   maintien: 'Pour les maintiens, la durée n’augmente pas dans cette version.',
   garder: 'Garde la même charge.',
+  /** Étalonnage d’un exercice sans charge : version gardée. */
+  garderVersionSeule: 'Garde la même version.',
+  /** C4 [kine] (jamais au-delà du haut de la fourchette) : série très facile, mais pas de version plus difficile permise pour l’instant. */
+  sommetVersion: 'Bonne série ! C’est la version la plus difficile prévue pour toi pour l’instant : garde-la, sans dépasser le nombre de répétitions prévu.',
   /** load-calibration.md « Série nettement trop légère » C (coach 28/11/2026) : charge gardée en attendant une 2e série propre. */
   attenteSerie: 'Bonne série. Si la suivante est aussi facile, on montera la charge.',
   symptome: 'Pas d’augmentation tant qu’une séance n’est pas terminée sans symptôme.',
