@@ -55,7 +55,7 @@ export function isoFicheFits(f: Fiche, def: IsoDef): boolean {
 export function isoExercise(
   def: IsoDef, ctx: Ctx, pool: readonly Fiche[], used: ReadonlySet<string>,
   /** D34 (PV3-VAR-2, 4) : fiches déjà prises dans la semaine (mises en dernier) ; rotation (semaine, bloc, occurrences k du groupe). */
-  variety: { weekUsed?: ReadonlySet<string>; week?: number; block?: number; k?: number } = {},
+  variety: { weekUsed?: ReadonlySet<string>; week?: number; block?: number; k?: number; accept?: (ex: GenExercise) => boolean } = {},
 ): GenExercise | null {
   if (ctx.zones.some((z) => !z.isG && z.level >= 1 && def.zones.includes(z.key))) return null;
   // Lot cohérence 5 a : jamais une fiche jumelle (même schéma, mêmes muscles) d'un exercice de la séance.
@@ -93,6 +93,9 @@ export function isoExercise(
       ex.capped = true;
       ex.cappedLabel = 'Charge très légère : bras jusqu’à l’horizontale, jamais au-dessus, sans élan.';
     }
+    // Pull B (01/12/2026) : une fiche refusée par les plafonds (durée, séance, semaine, zone) ne bloque plus l'emplacement : on essaie la suivante (ex. curl aux
+    // haltères, deltoïde antérieur secondaire, refusé au plafond protégé des épaules 20 -> curl à l'élastique / concentration, sans deltoïde). Plafonds inchangés.
+    if (variety.accept && !variety.accept(ex)) continue;
     return ex;
   }
   return null;
