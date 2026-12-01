@@ -7,6 +7,7 @@ import { list, listTrusted } from '../../data/repo';
 import { ZONE_LABEL } from '../../data/labels';
 import type { SetInput } from '../../session/engine';
 import { curveSeries } from '../../session/history-view';
+import { INTENSIFY } from '../../session/progression-config';
 import { INTENS_TEXT, intensifyOptions, type IntensKind, type IntensOption } from '../../session/intensification';
 import { gentlerAlternative, lastTime, lastTimeEchelon, painCheck, proposeProgression, withoutCreatedSets } from '../../session/history';
 import {
@@ -367,10 +368,13 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
         setSuggestion({ exercise: r.entry.exercise, text: s.loadKg > input.loadKg ? loadMoreText(d) : loadLessText(d) });
       } else if (s && s.action === 'garder' && r.loadTop && inSessionOptions(r.entry.exercise).length) {
         // INT-14 / INT-15 : au sommet pendant l'étalonnage, techniques au choix pour les séries restantes (jamais de dégressive la 1re fois).
-        setSuggestion({ exercise: r.entry.exercise, text: r.echelonTop ? INTENS_TEXT.titleVersion : INTENS_TEXT.title, options: inSessionOptions(r.entry.exercise) });
+        const elastic = (variantOf(all, day.exercises[r.entry.exercise])?.tags ?? []).includes('elastique');
+        const base = r.echelonTop ? INTENS_TEXT.titleVersion : INTENS_TEXT.title;
+        setSuggestion({ exercise: r.entry.exercise, text: elastic ? base + INTENS_TEXT.elastiqueAstuce : base, options: inSessionOptions(r.entry.exercise) });
       } else if (s && s.action === 'garder') {
         const sansCharge = s.loadKg === null && s.echelon !== null;
-        const text = r.echelonTop ? PROGRESSION_TEXT.sommetVersion : r.waitClean ? PROGRESSION_TEXT.attenteSerie : sansCharge ? PROGRESSION_TEXT.garderVersionSeule : PROGRESSION_TEXT.garder;
+        const easy = r.entry.rir !== null && r.entry.rir !== undefined && r.entry.rir >= INTENSIFY.minRir;
+        const text = r.echelonTop ? (easy ? PROGRESSION_TEXT.sommetVersionFacile : PROGRESSION_TEXT.sommetVersion) : r.waitClean ? PROGRESSION_TEXT.attenteSerie : sansCharge ? PROGRESSION_TEXT.garderVersionSeule : PROGRESSION_TEXT.garder;
         setSuggestion({ exercise: r.entry.exercise, text });
       }
       else setSuggestion(null);

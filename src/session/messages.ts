@@ -34,6 +34,8 @@ export const PROGRESSION_TEXT = {
   garderVersionSeule: 'Garde la même version.',
   /** C4 [kine] (jamais au-delà du haut de la fourchette) : série très facile, mais pas de version plus difficile permise pour l’instant. */
   sommetVersion: 'Bonne série ! C’est la version la plus difficile prévue pour toi pour l’instant : garde-la, sans dépasser le nombre de répétitions prévu.',
+  /** Coach 01/12/2026 (PROVISOIRE) : série très facile (réserve 4+), dernière version permise, aucune option possible (débutant, gel…) : ne pas dire « garde-la » comme si tout allait bien. */
+  sommetVersionFacile: 'Série facile pour toi. Tu es déjà à la version la plus difficile prévue pour l’instant, donc l’appli n’a rien de plus dur à te proposer ici. Termine ta séance avec la même version, sans dépasser le nombre de répétitions prévu. On en tient compte pour la suite.',
   /** load-calibration.md « Série nettement trop légère » C (coach 28/11/2026) : charge gardée en attendant une 2e série propre. */
   attenteSerie: 'Bonne série. Si la suivante est aussi facile, on montera la charge.',
   symptome: 'Pas d’augmentation tant qu’une séance n’est pas terminée sans symptôme.',

@@ -127,3 +127,25 @@ describe('étalonnage pendant la séance : loadTop', () => {
     expect(completeSet(capped, startSession(capped, 0), { reps: 17, loadKg: 15, rir: 4 }, cal, 1000).loadTop).toBeUndefined();
   });
 });
+
+describe('exercice à élastique, 8-12, réserve 4+, dernier échelon (bug iPhone 01/12/2026)', () => {
+  const elastic = { schema: 'tirage_h', tags: ['elastique'], loadKg: null, loads: [] as number[], inSession: true };
+  it('intermédiaire pendant la séance : descente lente et pause proposées, jamais de dégressive', () => {
+    expect(kinds(elastic)).toEqual(['tempo', 'pause']);
+  });
+  it('débutant : exclu en amont par inSessionOptions (INT-8 / INT-14), donc le message honnête « série facile » remplace « garde-la »', () => {
+    expect(intensifyOptions(opt({ ...elastic, level: 'debutant' })).map((x) => x.kind)).toEqual(['tempo', 'pause']); // filtré en amont (inSessionOptions)
+    expect(PROGRESSION_TEXT.sommetVersionFacile).not.toMatch(/garde-la/);
+    expect(PROGRESSION_TEXT.sommetVersionFacile).toMatch(/facile/);
+    expect(INTENS_TEXT.elastiqueAstuce).toMatch(/Mon matériel/);
+  });
+  it('moteur : 10 répétitions à réserve 4 sur 8-12, sans échelon au-dessus : garder, echelonTop et loadTop', () => {
+    const d = dayOf([ex({ variantId: 'e', movementId: 'm', sets: 2, repsMin: 8, repsMax: 12, rirTarget: 2 })]);
+    const info = { echelon: 3, calibration: true, ceiling: null, noRaise: false, up: null, down: { echelon: 2, variantId: 'e2' } };
+    const ctx: EngineContext = { ...NEUTRAL_CONTEXT, echelonInfo: () => info };
+    const r = completeSet(d, startSession(d, 0), { reps: 12, rir: 4 }, ctx, 1000);
+    expect(r.suggestion?.action).toBe('garder');
+    expect(r.echelonTop).toBe(true);
+    expect(r.loadTop).toBe(true);
+  });
+});
