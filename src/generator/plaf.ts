@@ -114,6 +114,15 @@ export function weekCapsFracOk(ss: { exercises: readonly Ex[] }[]): boolean {
   return weekMusclesOf(ss).every((m) => ss.reduce((a, s) => a + sessionVol(s, m), 0) <= VOLUME.maxPerMuscleWeek);
 }
 
+/**
+ * Pull B (01/12/2026) : version « aucun muscle ne monte au-delà du plafond » de weekCapsFracOk, pour l'ajout d'une isolation : un muscle déjà au-dessus de 20
+ * sans rapport avec l'exercice ajouté (ex. fessiers d'une séance LEGS) ne bloque plus tout le haut du corps ; un muscle qui dépasse 20 ne peut JAMAIS augmenter.
+ */
+export function weekCapsNotWorse(before: { exercises: readonly Ex[] }[], after: { exercises: readonly Ex[] }[]): boolean {
+  const vol = (ss: { exercises: readonly Ex[] }[], m: string) => ss.reduce((a, s) => a + sessionVol(s, m), 0);
+  return weekMusclesOf(after).every((m) => vol(after, m) <= Math.max(VOLUME.maxPerMuscleWeek, vol(before, m)));
+}
+
 /** Plafonds relevés (RAISED_CAPS) : intermédiaire / avancé sans blessure ni protection (santé, grossesse, reprise, semaine allégée). */
 export function raisedCaps(ctx: Pick<Ctx, 'level' | 'family' | 'pregnant' | 'postPartum' | 'repriseActive' | 'lightWeek' | 'zones' | 'recentPainZones'>): boolean {
   return RAISED_CAPS.enabled && (ctx.level === 'intermediaire' || ctx.level === 'avance') && ctx.family !== 'sante' && !ctx.pregnant && !ctx.postPartum

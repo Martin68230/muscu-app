@@ -12,7 +12,7 @@ import {
 import { dedicatedDuration, planDedicated, sportFamily, type DedicatedPlan } from './dedicated';
 import { composeJumpBlock, impactExclusion, jumpChoices, jumpContacts, jumpDayAllowed, plioBlockMin, ropeCardio } from './impact';
 import { isoEligible, isoSlotFitsType, isoExercise, isoSetsIn, isIsoSlot } from './isolation';
-import { frac, makePlaf, musclesOf, raisedCaps, sessionCapsOk, sessionVol, splitCapsOk, weekCapsOk, weekCapsFracOk, weekMusclesOf, type Plaf } from './plaf';
+import { frac, makePlaf, musclesOf, raisedCaps, sessionCapsOk, sessionVol, splitCapsOk, weekCapsOk, weekCapsFracOk, weekCapsNotWorse, weekMusclesOf, type Plaf } from './plaf';
 import { coreGoalOf, coreTargetSessions, isHeavyExercise, troncFicheFits } from './core';
 import {
   blockCap, blocksForRank, cardioItem, cardioLevel, cardioRankOf, cardioRoleOf, chooseCardio, chooseCardioDays, dedicatedMinutes, isHeavyLegsSession, legLoad,
@@ -933,6 +933,9 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
     ISOLATION_FICHE_PREFIXES.some((p) => e.ficheId.startsWith(p)) && e.musclesPrincipaux.some((m) => ['biceps', 'deltoides_lateraux', 'deltoides_posterieurs'].includes(m));
   // Un objectif de cardio (rang 1 ou 2) garde la place d'un bloc de cardio (CARDIO.blockMinMin) : l'isolation ne la prend jamais.
   const isoCardioReserveSec = cardioRank ? CARDIO.blockMinMin * 60 : 0;
+  // Pull B (01/12/2026) : biceps seulement : un muscle déjà au-dessus de 20 sans rapport (fessiers d'une séance LEGS) ne bloque plus l'ajout, aucun muscle ne peut monter
+  // au-delà du plafond (weekCapsNotWorse) ; les autres isolations (épaules : compléments CAL-11 du kiné) gardent le contrôle strict d'avant.
+  const isoWeekOk = (slot: string, before: DurSession<GenExercise>[], after: DurSession<GenExercise>[]): boolean => (slot === 'iso_biceps' ? weekCapsNotWorse(before, after) : weekCapsFracOk(after));
   const addIsolation = (extraReserveSec = 0): void => {
     if (isoEligible(ctx, split, kept.length)) {
       const weekSets = new Map<string, number>();
@@ -967,13 +970,20 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
             Math.floor(ISOLATION.maxSetsPerGroupWeek / ISOLATION.setsPerExercise),
           );
           const weekUsed = new Set(kept.filter((x) => x !== s).flatMap((x) => x.exercises.map((e) => e.ficheId)));
-          const ex = isoExercise(def, ctxFor(s.label), pool, new Set(s.exercises.map((e) => e.ficheId)), { weekUsed, week, block, k: isoK });
-          if (!ex) continue;
-          const trial = { ...s, exercises: [...s.exercises, ex] };
-          if (estimerDuree(trial) > budgetS - isoCardioReserveSec - extraReserveSec || !(isSplit ? splitCapsOk(trial.exercises, plafAuto) : sessionCapsOk(trial, plafAuto))) continue;
-          if (!weekCapsFracOk(kept.map((x) => (x === s ? trial : x)))) continue;
-          // Plafonds relevés : l'isolation respecte aussi les plafonds de zone (les six groupes protégés restent à 20 / 10).
-          if (raisedCaps(ctx) && !zoneCapsOk(kept, kept.map((x) => (x === s ? trial : x)), ctx)) continue;
+          // Pull B (01/12/2026) : les plafonds (durée, séance, semaine, zones) sont testés fiche par fiche : un curl refusé n'enlève plus le biceps de la séance.
+          let trial = s;
+          const okFor = (cand: GenExercise): boolean => {
+              const t2 = { ...s, exercises: [...s.exercises, cand] };
+              if (estimerDuree(t2) > budgetS - isoCardioReserveSec - extraReserveSec || !(isSplit ? splitCapsOk(t2.exercises, plafAuto) : sessionCapsOk(t2, plafAuto))) return false;
+              if (!isoWeekOk(def.slot, kept, kept.map((x) => (x === s ? t2 : x)))) return false;
+              // Plafonds relevés : l'isolation respecte aussi les plafonds de zone (les six groupes protégés restent à 20 / 10).
+              if (raisedCaps(ctx) && !zoneCapsOk(kept, kept.map((x) => (x === s ? t2 : x)), ctx)) return false;
+              trial = t2;
+              return true;
+          };
+          // Biceps : fiche par fiche ; autres emplacements : première fiche seulement, comme avant (le budget d'épaules libéré revient aux compléments CAL-11 du kiné).
+          const ex = isoExercise(def, ctxFor(s.label), pool, new Set(s.exercises.map((e) => e.ficheId)), { weekUsed, week, block, k: isoK, ...(def.slot === 'iso_biceps' ? { accept: okFor } : {}) });
+          if (!ex || (def.slot !== 'iso_biceps' && !okFor(ex))) continue;
           s.exercises = trial.exercises;
           inSession++;
           weekSets.set(def.slot, (weekSets.get(def.slot) ?? 0) + ex.sets);
@@ -999,13 +1009,19 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
           for (const v of victims) {
             // Le partenaire d'un superset défait continue seul (la durée est recontrôlée sur l'essai).
             const others = s.exercises.filter((e) => e !== v).map((e) => (v.supersetGroup && e.supersetGroup === v.supersetGroup ? { ...e, supersetGroup: null } : e));
-            const ex = isoExercise(def, ctxFor(s.label), pool, new Set(others.map((e) => e.ficheId)), { weekUsed, week, block, k: isoK });
-            if (!ex) break;
-            const trial = { ...s, exercises: [...others, ex] };
-            if (estimerDuree(trial) > budgetS - isoCardioReserveSec || !(isSplit ? splitCapsOk(trial.exercises, plafAuto) : sessionCapsOk(trial, plafAuto))) continue;
-            const week2 = kept.map((x) => (x === s ? trial : x));
-            if (!weekCapsFracOk(week2)) continue;
-            if ([...vol0].some(([m, v0]) => v0 >= VOLUME.targetMuscle && week2.reduce((a, x) => a + sessionVol(x, m), 0) < VOLUME.targetMuscle)) continue;
+            // Pull B (01/12/2026) : plafonds testés fiche par fiche (une fiche refusée n'écarte plus tout l'emplacement).
+            let trial = s;
+            const okFor = (cand: GenExercise): boolean => {
+                const t2 = { ...s, exercises: [...others, cand] };
+                if (estimerDuree(t2) > budgetS - isoCardioReserveSec || !(isSplit ? splitCapsOk(t2.exercises, plafAuto) : sessionCapsOk(t2, plafAuto))) return false;
+                const week2 = kept.map((x) => (x === s ? t2 : x));
+                if (!isoWeekOk(def.slot, kept, week2)) return false;
+                if ([...vol0].some(([m, v0]) => v0 >= VOLUME.targetMuscle && week2.reduce((a, x) => a + sessionVol(x, m), 0) < VOLUME.targetMuscle)) return false;
+                trial = t2;
+                return true;
+            };
+            const ex = isoExercise(def, ctxFor(s.label), pool, new Set(others.map((e) => e.ficheId)), { weekUsed, week, block, k: isoK, ...(def.slot === 'iso_biceps' ? { accept: okFor } : {}) });
+            if (!ex || (def.slot !== 'iso_biceps' && !okFor(ex))) continue;
             s.exercises = trial.exercises;
             weekSets.set(def.slot, (weekSets.get(def.slot) ?? 0) + ex.sets);
             done = true;
