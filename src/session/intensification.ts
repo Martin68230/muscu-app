@@ -53,6 +53,8 @@ export const INTENS_TEXT = {
     text: 'Sur ta dernière série seulement : quand tu as fini, pose le poids en contrôle (sans le lâcher), prends tout de suite le poids juste en dessous et continue ; arrête quand il te reste 1 à 2 répétitions. Une fois par semaine au plus pour ce muscle, et sur 2 exercices au plus par séance.',
     textVersion: 'Sur ta dernière série seulement : quand tu as fini, enchaîne sans pause avec la version plus facile et continue ; arrête quand il te reste 1 à 2 répétitions. Une fois par semaine au plus pour ce muscle, et sur 2 exercices au plus par séance.',
   },
+  /** Coach 01/12/2026 (PROVISOIRE) : exercice à élastique, texte seulement (aucune valeur d'étirement) ; jamais pour un débutant (aucune option ne lui est proposée). */
+  elastiqueAstuce: ' Avec l’élastique, tu peux aussi te placer un peu plus loin de l’ancrage ou le raccourcir, si l’élastique est intact, l’ancrage solide et que tu ne le lâches jamais d’un coup. Un double élastique n’est possible que si tu l’as dans Mon matériel.',
   note: 'C’est une suggestion : tu peux l’ignorer. Respire normalement, ne bloque jamais ta respiration, et arrête si tu as mal. Tension élevée ou problème cardiaque : demande l’avis de ton médecin avant ces options. Pour progresser encore, il faudra un poids plus lourd (Mon matériel) ou un autre exercice.',
 } as const;
 
