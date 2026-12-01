@@ -60,6 +60,8 @@ export interface ExerciseDetail {
   series: SerieDetail[];
   /** Indices (dans le plan) des exercices enchaînés avec celui-ci en superset, parmi ceux qui ont des séries. */
   pairWith: number[];
+  /** « Remplacer cet exercice » : fiche d'origine remplacée pendant la séance (plan de la séance), ou absent. */
+  replacedFrom?: string;
   /** Meilleures valeurs de la séance (null si absentes). */
   bestLoadKg: number | null;
   bestReps: number | null;
@@ -97,6 +99,7 @@ export function sessionDetail(session: Pick<WorkoutSession, 'id' | 'plan'>, sets
       const all = series.flatMap((s) => s.sides);
       return {
         index, movementId: first.movementId, variantId: first.variantId, role: px?.role ?? null, perSide, cardio, hold, series, pairWith: [],
+        ...(px?.replacedFrom ? { replacedFrom: px.replacedFrom.movementId } : {}),
         bestLoadKg: maxOf(all.map((s) => s.loadKg)), bestReps: maxOf(all.map((s) => s.reps)), bestHoldSec: maxOf(all.map((s) => s.holdSec)),
       };
     });
