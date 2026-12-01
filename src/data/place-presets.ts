@@ -126,3 +126,27 @@ export function resolveEquipment(p: PresetFields, eq: Eq): ResolvedEquipment {
   }
   return out;
 }
+
+/**
+ * « Toute la semaine » : applique un même lieu (Maison, Salle ou lieu perso) à tous les jours d'entraînement ; les jours de repos et de « dehors » ne changent pas.
+ * Sans lieu par jour réglé, on part du lieu unique du profil (7 jours d'entraînement). Les jours restent modifiables ensuite un par un.
+ */
+export function setWeekChoice(p: PresetFields & { place?: string | null }, choice: 'maison' | 'salle' | string): Partial<Profile> {
+  const base: DayPlace[] = validDayPlaces(p.dayPlaces) ?? Array<DayPlace>(7).fill(p.place === 'salle' ? 'salle' : 'maison');
+  const pre = presetsOf(p).find((x) => x.id === choice);
+  if (!pre && choice !== 'maison' && choice !== 'salle') return {};
+  const d = validDayPresets(p) ?? Array<string | null>(7).fill(null);
+  const apply = (x: DayPlace) => x !== 'repos' && x !== 'dehors';
+  return {
+    dayPlaces: base.map((x) => (apply(x) ? (pre ? pre.kind : (choice as DayPlace)) : x)),
+    dayPresets: base.map((x, i) => (apply(x) ? (pre ? pre.id : null) : d[i])),
+  };
+}
+
+/** Choix commun à tous les jours d'entraînement (id de lieu perso ou « maison » / « salle »), ou null si les jours sont mélangés. */
+export function weekChoice(p: PresetFields & { place?: string | null }): string | null {
+  const dp = validDayPlaces(p.dayPlaces);
+  if (!dp) return p.place === 'salle' ? 'salle' : 'maison';
+  const vals = dp.map((x, i) => (x === 'repos' ? null : dayChoice(p, i))).filter((x): x is string => x !== null);
+  return vals.length && vals.every((v) => v === vals[0]) && (vals[0] === 'maison' || vals[0] === 'salle' || presetsOf(p).some((x) => x.id === vals[0])) ? vals[0] : null;
+}

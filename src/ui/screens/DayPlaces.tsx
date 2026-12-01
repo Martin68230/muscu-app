@@ -4,7 +4,7 @@ import type { DayPlace, Profile } from '../../data/model';
 import { update } from '../../data/repo';
 import { WEEKDAYS } from '../../data/profile-setup';
 import { dominantPlace, PLACE_PRESETS, validDayPlaces } from '../../generator/day-places';
-import { dayChoice, presetsOf, resolveEquipment, setDayChoice } from '../../data/place-presets';
+import { dayChoice, presetsOf, resolveEquipment, setDayChoice, setWeekChoice, weekChoice } from '../../data/place-presets';
 
 export const DAY_PLACE_TEXT = {
   title: 'Lieu de chaque jour',
@@ -16,6 +16,9 @@ export const DAY_PLACE_TEXT = {
   allHome: 'Tous à la maison',
   back: 'Revenir à un seul lieu',
   common: (k: string, names: string[]) => `Cette semaine, les jours « ${k} » utilisent seulement le matériel commun à : ${names.join(', ')}.`,
+  week: 'Toute la semaine',
+  weekMixed: 'Jours différents',
+  weekHint: 'Applique ce lieu à tous tes jours d’entraînement ; tu peux ensuite changer un jour.',
   tip: 'Les jours de salle sont utilisés en premier. Un jour de repos ne reçoit jamais de séance.',
 } as const;
 export const DAY_PLACE_CHOICES: [DayPlace, string][] = [['salle', 'Salle'], ['maison', 'Maison'], ['dehors', 'Dehors'], ['repos', 'Repos']];
@@ -42,12 +45,27 @@ export function DayPlacesCard({ profile, onChange }: { profile: Profile; onChang
     const patch = setDayChoice(profile, day, choice);
     if (patch.dayPlaces) await save(patch.dayPlaces, patch.dayPresets ?? []);
   };
+  const chooseWeek = async (choice: string) => {
+    const patch = setWeekChoice(profile, choice);
+    if (patch.dayPlaces) await save(patch.dayPlaces, patch.dayPresets ?? []);
+  };
+  const wk = weekChoice(profile);
   const common = resolveEquipment(profile, { tags: [], disabledImplicit: [] }).common;
   const start = () => save(profile.place === 'salle' ? PLACE_PRESETS.toutSalle : PLACE_PRESETS.toutMaison);
   return (
     <div class="card" role="group" aria-label={DAY_PLACE_TEXT.title}>
       <h3 class="eq-title">{DAY_PLACE_TEXT.title}</h3>
       <p class="dim small">{DAY_PLACE_TEXT.intro}</p>
+      <label class="dayplace-week">
+        <span class="dayplace-day">{DAY_PLACE_TEXT.week}</span>
+        <select class="field" aria-label={DAY_PLACE_TEXT.week} value={wk ?? ''} onChange={(e) => e.currentTarget.value && chooseWeek(e.currentTarget.value)}>
+          {wk === null && <option value="" disabled>{DAY_PLACE_TEXT.weekMixed}</option>}
+          <option value="maison">Maison</option>
+          <option value="salle">Salle</option>
+          {presets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      </label>
+      <p class="dim small">{DAY_PLACE_TEXT.weekHint}</p>
       {!dp && (
         <>
           <p>{dayPlacesSummary(null, profile.place)}</p>
