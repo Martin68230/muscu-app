@@ -30,6 +30,12 @@ export const PROGRESSION_TEXT = {
   sommet: 'Tu es au plus lourd de ton matériel : garde cette charge, sans dépasser le nombre de répétitions prévu.',
   maintien: 'Pour les maintiens, la durée n’augmente pas dans cette version.',
   garder: 'Garde la même charge.',
+  /** reserve-4-plus.md RES4-2 / RES4-5 (PROVISOIRE) : réserve 4+ = trop facile, jamais seulement « garde ». */
+  tresFacileReps: (n: number) => `C’était trop facile (réserve 4 ou plus). À la prochaine série, vise ${n} répétitions : tu en as encore sous le pied.`,
+  tresFacileRepsDebutant: (n: number) => `Tu as noté très facile. Quand on débute, on sous-estime souvent l’effort : si c’était vraiment facile, vise ${n} répétitions à la prochaine série.`,
+  /** RES4-5 : débutant, réserve peu fiable : aucune promesse de montée. */
+  tresFacileDebutant: 'Tu as noté très facile. On en tient compte, sans te presser : l’important, c’est un mouvement propre.',
+  tresFacileMonter:'C’était trop facile. On en tient compte : à la prochaine séance, on te proposera de monter.',
   /** Étalonnage d’un exercice sans charge : version gardée. */
   garderVersionSeule: 'Garde la même version.',
   /** C4 [kine] (jamais au-delà du haut de la fourchette) : série très facile, mais pas de version plus difficile permise pour l’instant. */

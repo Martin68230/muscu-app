@@ -305,7 +305,7 @@ describe('T-D26-13 et 22, 23 : lecteur de séance (SUP-2 point 7, SUP-8) et prog
       mkSet('s1', 'rowing-h', 'row-h', 0), mkSet('s1', 'rowing-h', 'row-h', 1),
     ];
     const sessions = [sess('s1', [LA, LB])];
-    const base = { sets, pregnant: false, variantTags: ['halteres'], equipment: eq, sessions };
+    const base = { sets, pregnant: false, variantTags: ['halteres'], equipment: eq, sessions, now: Math.max(...sets.map((x) => Date.parse(x.completedAt!))) + 86_400_000 };
     expect(proposeProgression({ ...base, exercise: LA }).action).not.toBe('hausse');
     expect(proposeProgression({ ...base, exercise: LB, zonesOfFiche: ['epaule'] }).reason).toBe('douleur');
     expect(proposeProgression({ ...base, exercise: LB, zonesOfFiche: ['genou'] }).reason).not.toBe('douleur');
@@ -313,7 +313,7 @@ describe('T-D26-13 et 22, 23 : lecteur de séance (SUP-2 point 7, SUP-8) et prog
 
   it('T-D26-23 : aucune hausse de charge pour un exercice en paire ; hors paire, la hausse redevient possible', () => {
     const sets = [mkSet('s2', 'developpe-h', 'dev-h', 0), mkSet('s2', 'developpe-h', 'dev-h', 1)];
-    const base = { sets, pregnant: false, variantTags: ['halteres'], equipment: eq, sessions: [sess('s2', [LA, LB])] };
+    const base = { sets, pregnant: false, variantTags: ['halteres'], equipment: eq, sessions: [sess('s2', [LA, LB])], now: Math.max(...sets.map((x) => Date.parse(x.completedAt!))) + 86_400_000 };
     const inPair = proposeProgression({ ...base, exercise: LA });
     expect(inPair.action).toBe('garder');
     expect(inPair.reason).toBe('paire');

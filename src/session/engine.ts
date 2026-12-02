@@ -277,6 +277,10 @@ export interface SetResult {
   echelonTop?: boolean;
   /** intensification-au-sommet.md (PROVISOIRE) : étalonnage, série très facile (réserve 4+, haut de la fourchette) mais aucun cran ni échelon au-dessus, hors gel et reprise : options au choix. */
   loadTop?: boolean;
+  /** reserve-4-plus.md : série à réserve 4+ sous le haut de la fourchette : répétitions visées à la série suivante (jamais seulement « garde la même charge »). */
+  moreReps?: number;
+  /** reserve-4-plus.md : série à réserve 4+ au haut de la fourchette, un cran / échelon existe : la montée se décide à la séance suivante. */
+  easyUp?: boolean;
 }
 
 // ----- Aides -----
@@ -419,6 +423,8 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
   let waitClean = false;
   let echelonTop = false;
   let loadTop = false;
+  let moreReps: number | undefined;
+  let easyUp = false;
   if (pain) {
     // R4 : l'exercice s'arrête, séries restantes annulées, charge gelée, pas de repos.
     next.skipped.push(st.exercise);
@@ -455,6 +461,18 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
               next.echelonSwitches[st.exercise] = { echelon: step.echelon, variantId: step.variantId, from: curEchelon };
               echelonChange = { exercise: st.exercise, from: curEchelon, to: step.echelon, variantId: step.variantId };
             }
+          }
+        }
+        else if (entry.rir !== null && entry.reps !== null && curEchelon !== null) {
+          // reserve-4-plus.md : la décision d'échelon reste UNE par séance, mais le message « très facile, rien au-dessus » (options) est redonné à chaque série concernée.
+          const canRaise = !capped && !info.noRaise && !rep?.noRaise && !ctx.raiseFrozen?.(ex) && (info.ceiling === null || curEchelon < info.ceiling);
+          const again = echelonCalibrationStep({
+            reps: entry.reps, rir: entry.rir, repsMin: ex.repsMin, repsMax: ex.repsMax, rirTarget: ex.rirTarget, echelon: curEchelon, up: info.up, down: info.down, canRaise,
+          });
+          if (again.action === 'garder' && again.top === true) {
+            suggestion = { action: 'garder', loadKg: null, echelon: again.echelon };
+            echelonTop = true;
+            loadTop = entry.rir >= INTENSIFY.minRir && !capped && !info.noRaise && !rep && !ctx.raiseFrozen?.(ex);
           }
         }
         next.loads[st.exercise] = entry.loadKg;
@@ -528,6 +546,24 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
         next.loads[st.exercise] = suggestion.loadKg;
       } else next.loads[st.exercise] = entry.loadKg;
     }
+    // reserve-4-plus.md (PROVISOIRE) : réserve 4+ = trop facile, quel que soit le nombre de répétitions : on ne dit jamais seulement « garde ».
+    // (1) sous le haut de la fourchette : plus de répétitions à la série suivante ; (2) au haut : cran / échelon (règles existantes) ; (3) sinon options du sommet.
+    if (st.kind === 'work' && !pain && ex.unit === 'reps' && entry.rir !== null && entry.reps !== null && entry.rir >= INTENSIFY.minRir && !echelonChange && (!suggestion || suggestion.action === 'garder')) {
+      if (entry.reps < ex.repsMax) {
+        // RES4-4 : aucune proposition sous plafond, reprise ou gel (texte neutre « Garde la même charge »).
+        if (!capped && !rep && !ctx.raiseFrozen?.(ex) && !ex.supersetGroup) moreReps = Math.min(entry.reps + 2, ex.repsMax);
+        suggestion = suggestion ?? { action: 'garder', loadKg: entry.loadKg, echelon: entry.echelon };
+      } else if (!calibrating) {
+        // Séance habituelle : la montée se décide à la séance suivante (double progression) ; ici seulement le message, ou les options si rien n'est au-dessus.
+        const okTop = !capped && !rep && !ctx.raiseFrozen?.(ex) && !ex.supersetGroup;
+        const above = entry.loadKg !== null ? ctx.availableLoadsKg(ex, entry.loadKg).some((l) => l > entry.loadKg!) : !!info?.up && (info.ceiling === null || (curEchelon ?? 0) < info.ceiling);
+        suggestion = suggestion ?? { action: 'garder', loadKg: entry.loadKg, echelon: entry.echelon };
+        if (okTop && !above) {
+          loadTop = true;
+          echelonTop = entry.loadKg === null && !!info;
+        } else if (okTop) easyUp = true; // jamais de promesse de montée sous plafond, reprise, gel ou superset (RES4-4)
+      }
+    }
     const nextIdx = nextStepIndex(steps, cur + 1, next.skipped);
     next.step = nextIdx;
     if (nextIdx < steps.length && st.restAfterSec > 0) {
@@ -542,7 +578,7 @@ export function completeSet(day: ProgramDay, state: EngineState, input: SetInput
     next.phase = 'fin';
     next.rest = null;
   }
-  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}), ...(echelonTop ? { echelonTop } : {}), ...(loadTop ? { loadTop } : {}) };
+  return { state: next, entry, suggestion, echelonChange, pairPain, ...(dropLimit ? { dropLimit } : {}), ...(waitClean ? { waitClean } : {}), ...(echelonTop ? { echelonTop } : {}), ...(loadTop ? { loadTop } : {}), ...(moreReps !== undefined ? { moreReps } : {}), ...(easyUp ? { easyUp } : {}) };
 }
 
 /** « Ça fait mal » : même effet que `completeSet({pain: true})`. La série en cours est enregistrée avec pain = true. */

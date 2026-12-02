@@ -24,10 +24,11 @@ const row = (id: string, d: number): WorkoutSession =>
   ({ id, status: 'faite', startedAt: day(d), endedAt: day(d), plannedDate: day(d).slice(0, 10), deletedAt: null, endReason: null }) as unknown as WorkoutSession;
 
 const eq = { dumbbellWeightsKg: [4, 6, 10, 12, 12.5, 15], kettlebellWeightsKg: [], platesKg: [] };
-const NOW = Date.parse(day(20));
+// « Maintenant » de ces jeux : le lendemain de la dernière série (jamais un grand écart, qui déclencherait ecart-entre-seances.md) ; les tests d'écart sont dans ecart-seances.test.ts.
+const NOW_AFTER = (sets: readonly SetLog[]): number => Math.max(...sets.map((s) => Date.parse(s.completedAt!))) + 86_400_000;
 const exo = ex({ variantId: 'v', movementId: 'm', sets: 2, repsMin: 8, repsMax: 12, rirTarget: 2, restSec: 90, startLoadKg: 12.5 });
 const base = (sets: SetLog[], o: Partial<ProgressionInput> = {}): ProgressionInput => ({
-  exercise: exo, sets, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as Level, echelon: 1, now: NOW, restMaxSec: 120, ...o,
+  exercise: exo, sets, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as Level, echelon: 1, now: sets.length ? NOW_AFTER(sets) : Date.parse(day(20)), restMaxSec: 120, ...o,
 });
 const harder: ProgVariant[] = [
   { id: 'v', nom: 'Facile', echelon: 1, niveau: 'debutant', materielOk: true, rank: 0 },

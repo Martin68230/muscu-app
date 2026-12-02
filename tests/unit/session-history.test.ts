@@ -21,7 +21,7 @@ const topSession = (sessionId: string, at: string, loadKg = 10, over: Partial<Om
 const exo = ex({ variantId: 'v', sets: 3, repsMin: 8, repsMax: 12, rirTarget: 2 });
 const eq = { dumbbellWeightsKg: [2, 4, 6, 8, 10, 12.5, 15], kettlebellWeightsKg: [], platesKg: [] };
 // Niveau intermédiaire : double progression sur UNE séance (adaptation-regles.md C3 ; le débutant en demande 2 : adaptation-regles.test.ts).
-const halteres = { variantTags: ['halteres'], equipment: eq, pregnant: false, level: 'intermediaire' as const };
+const halteres = { variantTags: ['halteres'], equipment: eq, pregnant: false, level: 'intermediaire' as const, now: Date.parse('2026-10-27T10:00:00.000Z') };
 
 describe('« dernière fois »', () => {
   it('dernière charge sans douleur, répétitions et date ; ignore l’échauffement', () => {
@@ -56,7 +56,7 @@ describe('proposition de progression (la v1 propose, n’impose pas)', () => {
   });
 
   it('sans liste de paliers (ex. sac à dos) : pas de 1 kg', () => {
-    const p = proposeProgression({ exercise: exo, sets: topSession('a', D1, 10), pregnant: false, level: 'intermediaire', variantTags: ['sac_a_dos'], equipment: { ...eq, dumbbellWeightsKg: [] } });
+    const p = proposeProgression({ exercise: exo, sets: topSession('a', D1, 10), pregnant: false, now: Date.parse('2026-10-27T10:00:00.000Z'), level: 'intermediaire', variantTags: ['sac_a_dos'], equipment: { ...eq, dumbbellWeightsKg: [] } });
     expect(p).toMatchObject({ action: 'hausse', loadKg: 11 });
     expect(availableLoadsFor(['barre'], { ...eq, platesKg: [1.25] }, 40)).toEqual([37.5, 40, 42.5]);
   });
@@ -121,7 +121,7 @@ describe('proposition de progression (la v1 propose, n’impose pas)', () => {
     const vars = [1, 2, 3].map((e) => ({ id: `w${e}`, nom: `W${e}`, echelon: e, niveau: 'debutant' as const, materielOk: true, rank: 0 }));
     const mk = (id: string, at: string) => topSession(id, at, 10).map((s) => ({ ...s, loadKg: null, reps: 15, rir: 2, targetRir: 2, targetRepsMin: 10, targetRepsMax: 15, echelon: 2, variantId: `w2-${id}` }));
     const one = mk('a', D1);
-    const input = { exercise: bw, pregnant: false, echelon: 2, bodyweight: { variants: vars, level: 'intermediaire' as const } };
+    const input = { exercise: bw, pregnant: false, echelon: 2, now: Date.parse('2026-10-27T10:00:00.000Z'), bodyweight: { variants: vars, level: 'intermediaire' as const } };
     expect(proposeProgression({ ...input, sets: one }).action).toBe('garder');
     const sets = [...one, ...mk('b', D2)];
     expect(proposeProgression({ ...input, sets })).toMatchObject({ action: 'hausse', echelon: 3 });
