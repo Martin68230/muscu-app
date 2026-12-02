@@ -3,13 +3,14 @@ import type { Program, ProgramDay, Profile } from '../../data/model';
 import { FICHES_ERROR, loadFiches, type Fiche } from '../../data/fiches';
 import { list, listTrusted } from '../../data/repo';
 import { zoneName } from '../../zones/zones';
-import { ADAPT_TEXT, D30_TEXT, ECHELON_TEXT, GAIN_TEXT, PAIR_FIRST_SESSION_TEXT, ZONE_CATCHUP_TEXT } from '../../session/messages';
+import { ADAPT_TEXT, D30_TEXT, ECHELON_TEXT, GAIN_TEXT, PAIR_DEFERRED_TEXT, PAIR_FIRST_SESSION_TEXT, ZONE_CATCHUP_TEXT } from '../../session/messages';
 import type { CatchUpAdd, CatchUpSwap } from '../../zones/catchup';
 import { applyAccepted, type AdaptCancel, type AdaptChange } from '../../session/adapt-accept';
 import { SwitchRow } from '../SwitchRow';
-import { ensureActiveProgram, getNextSession, loadGeneratorInput, programWeek, rotationFreeze, withProgramWeek, type NextSession } from '../../session/program';
+import { ensureActiveProgram, getNextSession, loadGeneratorInput, programWeek, rotationFreeze, veilleMuscles, withProgramWeek, type NextSession } from '../../session/program';
 import { dayWithNeckStage } from '../../session/neck-stage';
 import { pairsForSession } from '../../session/engine';
+import { dateKey } from '../../session/calendar';
 import { update } from '../../data/repo';
 import { WEEKDAY_NAMES } from '../../generator/messages';
 import { placeLabel } from './DayPlaces';
@@ -79,6 +80,8 @@ export interface PreviewViewProps {
   /** Reprise douce (SM-14) : bloc de messages T-13/T-14/T-20/T-15 et T-19, un seul bloc, et séance adaptée au palier. */
   repriseTexts?: string[];
   repriseDay?: ProgramDay | null;
+  /** movementId des exercices dont la paire est prévue mais ne sera PAS appliquée au démarrage (même décision que le lecteur). */
+  deferredPairs?: string[];
   /** SM-6 : « Sauter cette séance » et « Je ne me sens pas bien » depuis l'aperçu. */
   onSkip?: () => Promise<void>;
   onUnwell?: () => Promise<void>;
@@ -132,7 +135,7 @@ function ProposalCards({ proposals, onAnswer, onAnswerLevel }: { proposals: Prop
 }
 
 /** Contenu de l'aperçu (sans accès à la base : testable). */
-export function PreviewView({ program, next, fiches, error, onBegin, proposals, cancelled, onAnswer, onAnswerLevel, repriseTexts = [], repriseDay, onSkip, onUnwell, gain, week = 1, cardioOpt, adaptApplied = [], adaptCancelled = [], catchUp = [], catchUpSwap, catchUpNotes = [], noPostpone = false, postpone }: PreviewViewProps) {
+export function PreviewView({ program, next, fiches, error, onBegin, proposals, cancelled, onAnswer, onAnswerLevel, repriseTexts = [], repriseDay, deferredPairs = [], onSkip, onUnwell, gain, week = 1, cardioOpt, adaptApplied = [], adaptCancelled = [], catchUp = [], catchUpSwap, catchUpNotes = [], noPostpone = false, postpone }: PreviewViewProps) {
   const day = withProgramWeek(repriseDay ?? next.day, week);
   const hasPair = day.exercises.some((e) => !!e.supersetGroup);
   // Séance de cardio dédiée : l'option « Gagner du temps » (supersets de musculation) n'a pas d'objet.
@@ -258,7 +261,8 @@ export function PreviewView({ program, next, fiches, error, onBegin, proposals, 
           {day.exercises.map((ex, i) => {
             const v = variantOf(fiches, ex);
             const many = (ficheOf(fiches, ex)?.variantes.length ?? 0) > 1;
-            const partner = ex.supersetGroup ? day.exercises.find((e) => e !== ex && e.supersetGroup === ex.supersetGroup) : undefined;
+            const deferred = !!ex.supersetGroup && deferredPairs.includes(ex.movementId);
+            const partner = ex.supersetGroup && !deferred ? day.exercises.find((e) => e !== ex && e.supersetGroup === ex.supersetGroup) : undefined;
             return (
               <li key={i} class="prev-row">
                 {(() => { const fi = ficheOf(fiches, ex); return fi ? <ExoThumb fiche={fi} variantId={ex.variantId} size={48} /> : null; })()}
@@ -268,6 +272,7 @@ export function PreviewView({ program, next, fiches, error, onBegin, proposals, 
                 <div class="small">{lineText(withSides(fiches, ex))}</div>
                 {ex.jump?.softNom && !ex.jump.soft && <div class="dim small">{D30_TEXT.softLine(ex.jump.softNom)}</div>}
                 {partner && <div class="small prev-super">Superset avec {exName(fiches, partner)} : enchaîne sans repos long.</div>}
+                {deferred && <div class="small dim prev-super">{PAIR_DEFERRED_TEXT}</div>}
                 </div>
               </li>
             );
@@ -290,7 +295,7 @@ export function PreviewView({ program, next, fiches, error, onBegin, proposals, 
 type Loaded = {
   adaptApplied: AdaptChange[]; adaptCancelled: AdaptCancel[]; catchUp: CatchUpAdd[]; catchUpSwap?: CatchUpSwap; catchUpNotes: string[];
   program: Program; next: NextSession; fiches: Fiche[]; repriseTexts: string[]; repriseDay: ProgramDay | null; repriseActive: boolean;
-  gainOn: boolean; gainReason: string | null; firstSession: boolean; noPostpone: boolean; missed: MissedCard | null;
+  gainOn: boolean; gainReason: string | null; firstSession: boolean; deferredPairs: string[]; noPostpone: boolean; missed: MissedCard | null;
 };
 
 /** #/seance : aperçu de la séance du jour. L'appui sur « Commencer » débloque le son et demande l'écran allumé. */
@@ -314,6 +319,7 @@ export function SessionPreview({ profile, onBegin }: { profile: Profile; onBegin
     let reprise: { texts: string[]; day: ProgramDay | null; active: boolean } = { texts: [], day: null, active: false };
     let me: Profile = profile;
     let firstSession = false;
+    let deferredPairs: string[] = [];
     let adapt: { day: ProgramDay | null; applied: AdaptChange[]; cancelled: AdaptCancel[] } = { day: null, applied: [], cancelled: [] };
     let catchUp: CatchUpAdd[] = [];
     let catchUpSwap: CatchUpSwap | undefined;
@@ -348,7 +354,14 @@ export function SessionPreview({ profile, onBegin }: { profile: Profile; onBegin
       }
       if (plan) reprise = { texts: plan.start.texts, day: plan.state.actif ? plan.day : null, active: plan.state.actif };
       // SUP-2 point 7 : première séance d'un exercice de la paire -> exercices faits un par un (texte de la séance 1).
-      if (pdata) firstSession = pairsForSession(reprise.day ?? next.day, pdata.ctx).exercises.some((e) => e.pairDeferred === 'etalonnage');
+      // Même décision qu'au démarrage (store.ts) : une paire annoncée mais non appliquée (étalonnage, gêne, débutant, veille) n'est pas annoncée.
+      if (pdata) {
+        const base = reprise.day ?? adapt.day ?? next.day;
+        const veille = pdata.ctx.mainMusclesOf ? veilleMuscles(program, allSessions, dateKey(new Date()), (ex) => pdata.ctx.mainMusclesOf!(ex)) : undefined;
+        const played = pairsForSession(base, pdata.ctx, { veille });
+        firstSession = played.exercises.some((e) => e.pairDeferred === 'etalonnage');
+        deferredPairs = played.exercises.filter((e) => e.pairDeferred).map((e) => e.movementId);
+      }
       // T-11 : carte de séance manquée sans aucun jour possible pour « Décaler ».
       const mc = await loadMissedContext(program).catch(() => null);
       const card = mc ? missedCard(mc) : null;
@@ -360,7 +373,7 @@ export function SessionPreview({ profile, onBegin }: { profile: Profile; onBegin
     setData({
       program: res.program, next, fiches, repriseTexts: reprise.texts, repriseDay: reprise.day ?? adapt.day, repriseActive: reprise.active,
       adaptApplied: adapt.applied, adaptCancelled: adapt.cancelled, catchUp, catchUpSwap, catchUpNotes,
-      gainOn: !!me.gagnerDuTemps, gainReason: gainDisabledReason(me), firstSession, noPostpone, missed,
+      gainOn: !!me.gagnerDuTemps, gainReason: gainDisabledReason(me), firstSession, deferredPairs, noPostpone, missed,
     });
     if (reprise.active) return setProposals(null); // V-PROG-E8 : reprise douce active, aucune proposition de montée
     try {
@@ -446,6 +459,7 @@ export function SessionPreview({ profile, onBegin }: { profile: Profile; onBegin
       program={data.program} next={data.next} fiches={data.fiches} error={error} onBegin={begin} proposals={proposals} cancelled={cancelled}
       onAnswer={answer} onAnswerLevel={answerLevelFn} repriseTexts={data.repriseTexts} repriseDay={data.repriseDay}
       gain={{ on: data.gainOn, disabledReason: data.gainReason, onToggle: toggleGain, busy: gainBusy, firstSession: data.firstSession }}
+      deferredPairs={data.deferredPairs}
       week={programWeek(data.program, Date.now())}
       adaptApplied={data.adaptApplied} adaptCancelled={data.adaptCancelled} catchUp={data.catchUp} catchUpSwap={data.catchUpSwap} catchUpNotes={data.catchUpNotes} noPostpone={data.noPostpone}
       postpone={data.missed ? { card: data.missed, run: (j) => postponeTo(data.program.id, data.missed!.dayIndex, data.missed!.day, j) } : undefined}

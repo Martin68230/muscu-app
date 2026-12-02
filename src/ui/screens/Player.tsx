@@ -12,7 +12,7 @@ import { INTENS_TEXT, intensifyOptions, type IntensKind, type IntensOption } fro
 import { gentlerAlternative, lastTime, lastTimeEchelon, painCheck, proposeProgression, withoutCreatedSets } from '../../session/history';
 import {
   C4_STOP_SIGNS, C4_STOP_TEXT, C4_TITLE, C4_URGENT_SIGNS, DROP_LIMIT_TEXT, ECHELON_TEXT, G6_SIGNS, G6_STOP_TEXT, G6_TITLE, G6_URGENT_TEXT, loadLessText, loadMoreText,
-  PAIN_HELP_TEXT, PAIN_STOP_TEXT, PAIR_FIRST_SESSION_TEXT, PROGRESSION_TEXT, CARDIO_PLAY_TEXT, R5_SIGNS, R5_STOP_TEXT, SOUND_NOTE, SYMPTOM_RESUME_CONFIRM, U1_TEL, U1_TEXT, WAKE_LOCK_BANNER,
+  PAIN_HELP_TEXT, PAIN_STOP_TEXT, PAIR_FIRST_SESSION_TEXT, PAIR_DEFERRED_TEXT, pairChainText, PROGRESSION_TEXT, CARDIO_PLAY_TEXT, R5_SIGNS, R5_STOP_TEXT, SOUND_NOTE, SYMPTOM_RESUME_CONFIRM, U1_TEL, U1_TEXT, WAKE_LOCK_BANNER,
 } from '../../session/messages';
 import type { PairPain } from '../../session/engine';
 import { loadGeneratorInput } from '../../session/program';
@@ -573,7 +573,7 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
         {progress}
         <div class="player-scroll">
           {banners}
-          <p class="rest-label">{over ? 'Repos terminé' : transition ? 'Enchaîne vite' : 'Repos'}</p>
+          <p class="rest-label">{transition ? pairChainText(exName(all, ex)) : over ? 'Repos terminé' : 'Repos'}</p>
           <div class="rest-clock" role="timer" aria-label={`Repos : ${formatClock(left)}`}>{formatClock(left)}</div>
           <div class="rest-bar" aria-hidden="true"><div class="rest-bar-fill" style={{ width: `${Math.round((left / total) * 100)}%` }} /></div>
           <div class="rest-adjust">
@@ -592,7 +592,7 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
           <p class="dim small">{SOUND_NOTE}</p>
         </div>
         <div class="player-foot">
-          <button type="button" class="btn btn-primary btn-big" onClick={() => act(() => ctl.skipRest())}>{over ? 'Série suivante' : 'Passer le repos'}</button>
+          <button type="button" class="btn btn-primary btn-big" onClick={() => act(() => ctl.skipRest())}>{transition ? 'Enchaîner' : over ? 'Série suivante' : 'Passer le repos'}</button>
           {symptomBtn}
         </div>
         {sheet === 'quit' && quitSheet()}
@@ -645,6 +645,9 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
       <div class="player-scroll">
         {bannersFor(!supersetText && !(pairText && state.workSetsDone === 0))}
         {pairText && state.workSetsDone === 0 && !supersetText && <div class="info-line" role="status"><p>{PAIR_FIRST_SESSION_TEXT}</p></div>}
+        {!supersetText && ex.pairDeferred && ex.pairDeferred !== 'etalonnage' && v.setNumber === 1 && state.workSetsDone === 0 && (
+          <div class="info-line" role="status"><p>{PAIR_DEFERRED_TEXT}</p></div>
+        )}
         {supersetText && (
           <div class="card small superset" role="status">
             <strong>{supersetText}</strong>

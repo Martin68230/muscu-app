@@ -154,6 +154,11 @@ export function holdMoreText(sec: number): string {
 export const PAIR_FIRST_SESSION_TEXT =
   'Cette première séance peut durer un peu plus longtemps : les exercices nouveaux sont faits un par un. Le temps gagné apparaît dès la séance suivante.';
 
+/** Paire prévue mais non appliquée au démarrage (étalonnage, gêne récente, débutant, muscle de la veille) : jamais une erreur, juste « un par un ». */
+export const PAIR_DEFERRED_TEXT = 'Pas en superset cette fois : cet exercice se fait seul, avec son repos habituel.';
+/** Transition de superset : l'exercice suivant de la paire se fait tout de suite. */
+export const pairChainText = (nom: string): string => `Enchaîne avec ${nom}`;
+
 export function loadMoreText(deltaKg: number): string {
   return `Essaie ${fmtKg(deltaKg)} kg de plus.`;
 }

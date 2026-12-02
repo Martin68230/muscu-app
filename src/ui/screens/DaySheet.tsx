@@ -6,7 +6,9 @@ import { loadFiches, type Fiche } from '../../data/fiches';
 import { addDaysKey } from '../../nutrition/meals-calendar';
 import { placeLabel } from './DayPlaces';
 import { dateKey, frDate, parseKey } from '../../session/calendar';
-import { getActiveProgram, getNextSession } from '../../session/program';
+import { getActiveProgram, getNextSession, projectedDaysFor } from '../../session/program';
+import { listTrusted } from '../../data/repo';
+import type { WorkoutSession } from '../../data/model';
 import { exName, lineText, withSides } from '../session/text';
 
 const weekdayOf = (key: string): number => (parseKey(key).getDay() + 6) % 7;
@@ -25,23 +27,25 @@ export function DayNav({ date, todayKey, onGo, onClose }: { date: string; todayK
 
 /** Séance prévue ce jour-là d'après le programme actif (séance du jour de la semaine choisi, ou jour léger). Aucune séance : « repos ». */
 export function PlannedDetail({ date, hasDone }: { date: string; hasDone: boolean }) {
-  const [state, setState] = useState<{ program: Program | null; fiches: Fiche[]; nextIdx: number | null } | null>(null);
+  const [state, setState] = useState<{ program: Program | null; fiches: Fiche[]; nextIdx: number | null; sessions: WorkoutSession[] } | null>(null);
   useEffect(() => {
     let alive = true;
     (async () => {
       const program = (await getActiveProgram()) ?? null;
       const fiches = await loadFiches().catch(() => [] as Fiche[]);
       const next = program ? await getNextSession(Date.now()).catch(() => null) : null;
-      if (alive) setState({ program, fiches, nextIdx: next?.dayIndex ?? null });
-    })().catch(() => alive && setState({ program: null, fiches: [], nextIdx: null }));
+      const sessions = program ? await listTrusted('sessions').catch(() => [] as WorkoutSession[]) : [];
+      if (alive) setState({ program, fiches, nextIdx: next?.dayIndex ?? null, sessions });
+    })().catch(() => alive && setState({ program: null, fiches: [], nextIdx: null, sessions: [] }));
     return () => { alive = false; };
   }, []);
   if (!state || !state.program) return null;
-  const { program, fiches, nextIdx } = state;
+  const { program, fiches, nextIdx, sessions } = state;
   const startKey = /^\d{4}-\d{2}-\d{2}/.test(program.startDate ?? '') ? program.startDate.slice(0, 10) : dateKey(new Date(program.createdAt));
   if (date < startKey) return null;
   const wd = weekdayOf(date);
-  const days: ProgramDay[] = program.days.filter((d) => d.weekday === wd);
+  // Aujourd'hui et à venir : séances dans l'ordre de la rotation, comme l'accueil ; passé : jour de semaine d'origine.
+  const days: ProgramDay[] = projectedDaysFor(program, sessions, Date.now(), date) ?? program.days.filter((d) => d.weekday === wd);
   const light = (program.lightDays ?? []).find((l) => l.weekday === wd);
   const today = dateKey(new Date());
   if (hasDone) return null; // la séance faite est résumée par le bloc existant du calendrier
