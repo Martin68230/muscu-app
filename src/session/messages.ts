@@ -128,7 +128,7 @@ export function setMoreText(sets: number): string {
 }
 /** Lot cohérence point 4 : séance trop facile, fourchette de répétitions plus haute (proposition seulement ; repos inchangé). */
 export function repsMoreText(repsMin: number, repsMax: number): string {
-  return `C’était facile. La prochaine fois, tu peux viser ${repsMin} à ${repsMax} répétitions, même charge, même repos. C’est une proposition, pas une obligation.`;
+  return `Ta fourchette passe à ${repsMin}-${repsMax} parce que tu dépasses la précédente. Même charge, même repos. C’est une proposition, pas une obligation.`;
 }
 /** Lot cohérence point 4 : séance trop facile et du temps libre : un ajout dans la séance (proposition seulement). */
 export function exerciseMoreText(): string {

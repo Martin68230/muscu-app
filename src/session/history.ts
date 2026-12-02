@@ -17,7 +17,7 @@ import { decideIntensity, type IntensityDecision, type IntensityTime } from './i
 import { deloadGapBlocked, deloadLoad, deloadSignal, deloadWeekActive, laterActive, pendingAdapt, restSignal } from './adapt-accept';
 import { evaluateEchelon, firstFinishedAt, levelIndex, proposeHold, type EchelonProposal, type ProgVariant } from './progression';
 import { CALIBRATION_JUMP, PROGRESSION, type ProgressionConfig } from './progression-config';
-import { gapOf } from './gap';
+import { gapOf, muscleDaysSince, setsEasy } from './gap';
 import { INTENS_TEXT, intensifyOptions, intensSignal, type IntensInput, type IntensOption } from './intensification';
 
 /** Pas de charge quand aucun palier réel n'est connu (barre sans disques déclarés, machine, sac à dos…). Valeur prudente, NON SOURCÉ. */
@@ -176,6 +176,8 @@ export interface ProgressionInput {
    * aucune montée par le temps (comportement antérieur).
    */
   intensity?: { repsCeiling: number; time?: IntensityTime };
+  /** progression-par-muscle.md MUS-1 : muscles principaux de l'exercice et de n'importe quelle fiche (écart par muscle pour BAISSER seulement). */
+  muscles?: { main: readonly string[]; musclesOf: (movementId: string) => readonly string[] };
 }
 
 /** Séries de la fiche pour un échelon donné (poids du corps) : même difficulté, quelle que soit la variante. */
@@ -552,6 +554,8 @@ export function gentlerAlternative(ficheId: string, input: GeneratorInput): { fi
 export { fmtKg };
 
 /** Raisons de sécurité dont le texte propre (douleur, gel…) reste affiché : l'écart s'y ajoute sans jamais autoriser de hausse. */
+/** ECART-11 : raisons de sécurité pour lesquelles « très facile » ne change rien (gels, plafond, séance incomplète). */
+const GAP_NO_EASY: readonly ProgressionReason[] = ['douleur', 'symptome', 'grossesse', 'plafond', 'reprise', 'manquee', 'apprentissage', 'incomplet', 'paire', 'maintien', 'saut', 'sommet'];
 const GAP_KEEPS_TEXT: readonly ProgressionReason[] = ['douleur', 'symptome', 'manquee', 'apprentissage'];
 
 /**
@@ -572,10 +576,21 @@ export function proposeProgression(i0: ProgressionInput): Progression {
     movementId: ex.movementId, sets: i.sets, level: i.level ?? bw?.level ?? 'debutant', nowMs: i.now ?? Date.now(), curKg: cur,
     loads: cur === null ? [] : availableLoadsFor(i.variantTags ?? [], i.equipment ?? { dumbbellWeightsKg: [], kettlebellWeightsKg: [], platesKg: [] }, cur),
     hold: ex.unit === 'sec', easierExists: !!bw?.variants.some((v) => v.echelon === (i.echelon ?? 0) - 1 && v.materielOk), pregnant: i.pregnant, excludeSessionId: i.excludeSessionId,
+    // MUS-1 : pour baisser, l'écart se mesure par muscle principal (jamais pour monter, MUS-3) ; MUS-10 : impact / technique gardent l'écart exact.
+    mDays: i.muscles ? muscleDaysSince(i.muscles.main, i.muscles.musclesOf, i.sets, i.now ?? Date.now(), i.excludeSessionId) : undefined,
+    exactOnly: !!ex.jump || !!i.technical,
+    // ECART-11 : dernière série du MÊME exercice très facile (réserve 4+, sans douleur), hors gel de sécurité.
+    easy: !GAP_NO_EASY.includes(p.reason) && ex.adaptation == null && !ex.capped && !ex.supersetGroup && !ex.adaptApplied && setsEasy(last.lastSessionSets),
   });
   if (!g) return p;
   const gap = { days: g.days, tier: g.tier as 'moyen' | 'long' | 'tres_long' };
   if (p.action === 'baisse') return { ...p, gap };
+  // ECART-11 : très facile malgré l'écart : on monte les répétitions ; la charge suit la règle normale (« reps ») ou reste identique (« prudent »).
+  if (g.easy === 'reps') return p.action === 'hausse' ? { ...p, gap } : { ...p, gap, text: g.text };
+  if (g.easy === 'prudent') {
+    if (p.action === 'hausse' && p.repsProposal) return { ...p, gap, text: g.text };
+    return { action: 'garder', loadKg: last.loadKg, echelon: i.echelon ?? null, reason: 'ecart', text: g.text, gap, ...(p.intensify ? { intensify: p.intensify } : {}) };
+  }
   // Toute hausse devient « garder » (jamais de montée au retour d'un écart) ; douleur / gel : leur texte reste, l'écart s'ajoute.
   if (p.action === 'hausse') return { action: 'garder', loadKg: last.loadKg, echelon: i.echelon ?? null, reason: 'ecart', text: g.text, gap };
   return { ...p, gap, intensify: undefined, text: GAP_KEEPS_TEXT.includes(p.reason) ? `${g.text} ${p.text}`.trim() : g.text };
