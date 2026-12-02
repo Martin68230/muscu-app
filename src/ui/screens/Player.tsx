@@ -23,6 +23,7 @@ import { clearHold, heldSec, HOLD_RIR_LABELS, holdOver, holdRemainingMs, isHoldE
 import { ReportButton } from '../ReportButton';
 import { cleanText, type Fiche } from '../../data/fiches';
 import { FicheImages, FicheView } from './Fiche';
+import { ExoThumb } from '../../images/ExoThumb';
 import { SummaryScreen } from './Summary';
 import { asGenFiches, type PlayerData } from '../session/launch';
 import { playRestEnd, vibrateRestEnd } from '../session/sound';
@@ -582,7 +583,10 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
           </div>
           <section class="card" aria-label="Ensuite">
             <p class="dim small">Ensuite</p>
-            <p><strong>{exName(all, ex)}</strong></p>
+            <div class="next-row">
+              {(() => { const fi = ficheOf(all, ex); return fi ? <ExoThumb fiche={fi} variantId={ex.variantId} size={48} /> : null; })()}
+              <p><strong>{exName(all, ex)}</strong></p>
+            </div>
             <p class="small">
               {v.isWarmupSet ? 'Série d’échauffement' : `Série ${v.setNumber} sur ${v.setsTotal}`}
               {v.side ? ` · côté ${v.side}` : ''} · {targetText(ex)}
@@ -656,7 +660,7 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
         <div class={holdEx && (holdUi.timer !== null || holdValue !== null) ? 'ex-head ex-head-small' : 'ex-head'}>
           {fiche && !(holdEx && (holdUi.timer !== null || holdValue !== null)) && (
             <button type="button" class="img-btn" aria-label="Agrandir l’image" onClick={() => setZoom(true)}>
-              <FicheImages fiche={fiche} compact variantId={ex?.variantId ?? null} />
+              <FicheImages fiche={fiche} compact variantId={ex?.variantId ?? null} fallback={<ExoThumb fiche={fiche} variantId={ex?.variantId ?? null} size={104} class="img-fallback" />} />
             </button>
           )}
           <div class="ex-info">
@@ -777,7 +781,7 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
 
       {zoom && fiche && (
         <Sheet title={exName(all, ex)} label="Image de l’exercice" onClose={() => setZoom(false)}>
-          <FicheImages fiche={fiche} variantId={ex?.variantId ?? null} />
+          <FicheImages fiche={fiche} variantId={ex?.variantId ?? null} fallback={<ExoThumb fiche={fiche} variantId={ex?.variantId ?? null} size={160} />} />
           <button type="button" class="btn btn-primary" onClick={() => setZoom(false)}>Fermer</button>
         </Sheet>
       )}

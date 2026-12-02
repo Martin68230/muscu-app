@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { EquipmentProfile, Injury, PregnancyStatus } from '../../data/model';
 import { list as listRows } from '../../data/repo';
@@ -52,7 +53,8 @@ function importedCaption(im: { niveau: 'sûr' | 'proche'; variante: string; exac
   return im.niveau === 'proche' ? 'Image importée par toi, d’un exercice proche (autre matériel) : suis la consigne écrite.' : 'Image importée par toi. En cas de doute, suis la consigne écrite.';
 }
 
-export function FicheImages({ fiche, compact = false, variantId = null }: { fiche: FicheData; compact?: boolean; variantId?: string | null }) {
+/** `fallback` : montré à la place de rien quand la fiche n'a aucune image (lecteur de séance : pictogramme du matériel, même format que la vignette). */
+export function FicheImages({ fiche, compact = false, variantId = null, fallback = null }: { fiche: FicheData; compact?: boolean; variantId?: string | null; fallback?: ComponentChildren }) {
   const order = [...fiche.variantes].sort((a, b) => a.echelon - b.echelon).map((v) => v.id);
   const imported = useImportedImage(fiche.id, variantId, order);
   const imgs = displayImages(fiche);
@@ -66,7 +68,7 @@ export function FicheImages({ fiche, compact = false, variantId = null }: { fich
       </figure>
     );
   }
-  if (shown.length === 0) return null;
+  if (shown.length === 0) return <>{fallback}</>;
   const legende = shown.find((i) => i.legende)?.legende;
   return (
     <figure class={`fiche-figure${compact ? ' compact' : ''}`}>

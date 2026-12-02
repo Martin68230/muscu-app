@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/preact';
 import type { Program } from '../../src/data/model';
 import type { NextSession } from '../../src/session/program';
 import { PreviewView } from '../../src/ui/screens/Preview';
+import { FicheImages } from '../../src/ui/screens/Fiche';
 import { completeSet, currentView, endWarmup, NEUTRAL_CONTEXT, pairsForSession, startSession, type EngineContext } from '../../src/session/engine';
 import { PAIR_DEFERRED_TEXT, pairChainText } from '../../src/session/messages';
 import { remainingMs } from '../../src/session/timer';
@@ -65,5 +66,18 @@ describe('aperçu : n’annonce que la paire réellement appliquée', () => {
     const ctx: EngineContext = { ...NEUTRAL_CONTEXT, pairNotReady: () => true };
     const played = pairsForSession(pair(), ctx);
     expect(played.exercises.every((e) => !e.supersetGroup && e.pairDeferred === 'debutant')).toBe(true);
+  });
+});
+
+describe('lecteur : aperçu aussi sans image (pictogramme du matériel)', () => {
+  const base = { id: 'f1', nom: 'Bascule du bassin', variantes: [{ id: 'v', nom: 'v', echelon: 0, tags: [] as string[] }], images: [] as { src: string; type: string }[] };
+  it('avec image : l’image, pas le pictogramme ; sans image : le pictogramme à la place', () => {
+    const fb = <span data-testid="fb">picto</span>;
+    const { container } = render(<FicheImages fiche={{ ...base, images: [{ src: 'a.webp', type: 'illustration' }] } as never} compact fallback={fb} />);
+    expect(container.querySelector('img.fiche-img')).not.toBeNull();
+    expect(screen.queryByTestId('fb')).toBeNull();
+    cleanup();
+    render(<FicheImages fiche={base as never} compact fallback={fb} />);
+    expect(screen.getByTestId('fb')).toBeTruthy();
   });
 });
