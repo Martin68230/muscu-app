@@ -6,7 +6,7 @@ import type { Fiche } from '../../data/fiches';
 import { buildCtx, isChargeable, isPerSideVariant, type Ctx } from '../../generator/context';
 import type { Fiche as GenFiche, GeneratorInput } from '../../generator/types';
 import type { EngineContext } from '../../session/engine';
-import { buildEngineContext, gentlerAlternative, proposeProgression, type BodyweightProgression, type ProgressionInput } from '../../session/history';
+import { buildEngineContext, gentlerAlternative, proposeProgression, withoutCreatedSets, type BodyweightProgression, type ProgressionInput } from '../../session/history';
 import { loadGeneratorInput, programWeek, rotationFreeze, withProgramWeek } from '../../session/program';
 import { painFrozen } from '../../session/adaptation';
 import { weekSetsOf } from '../../session/create-store';
@@ -17,7 +17,8 @@ import { CATCHUP, JUMPS } from '../../generator/config';
 import { pendingArrival, startRepsFor, symptomFrozen } from '../../session/progression';
 import { echelonInfoFor, progVariants } from '../../session/progression-store';
 import { repriseOf } from '../../session/missed-config';
-import { lastMuscuKey, missedDays } from '../../session/missed';
+import { lastMuscuKey, lastWorkLoad, missedDays } from '../../session/missed';
+import { applyGapToDay } from '../../session/gap';
 import { dateKey } from '../../session/calendar';
 import { CORE_HEAVY_MAX_HOLD_SEC, D_CLASS, doseLimitOf, TECHNICAL_CAP_FICHES, TECHNICAL_NO_LOW_FICHES } from '../../generator/config';
 import { isHeavyExercise } from '../../generator/core';
@@ -305,4 +306,21 @@ export async function loadPlayerData(fiches: Fiche[], profile: Profile, excludeS
       };
     },
   };
+}
+
+/**
+ * Écart entre deux séances d'un même exercice (knowledge/ecart-entre-seances.md, PROVISOIRE) : ajuste la COPIE du plan de la séance
+ * (moyen : aucune montée ; long : un cran plus léger ; très long : étalonnage). Jamais pendant la reprise douce (elle a la priorité).
+ */
+export function applyGapOf(data: PlayerData, day: ProgramDay, nowMs: number, repriseActive: boolean): ProgramDay {
+  if (repriseActive || data.pregnant || !data.ctx) return day;
+  const first = day.exercises.find((e) => e.role !== 'cardio');
+  const level = (first && data.adaptOf?.(first).level) || 'debutant';
+  const sets = withoutCreatedSets({ sets: data.sets, sessions: data.sessions }).sets;
+  return applyGapToDay(day, {
+    sets, level, nowMs, pregnant: data.pregnant,
+    loadsFor: (ex, kg) => data.ctx.availableLoadsKg(ex, kg),
+    downOf: (ex) => data.ctx.echelonInfo?.(ex)?.down ?? null,
+    lastLoad: (variantId) => lastWorkLoad(sets, variantId),
+  });
 }

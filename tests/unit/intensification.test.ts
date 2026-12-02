@@ -25,7 +25,7 @@ const row = (id: string, d: number): WorkoutSession =>
 const exo = ex({ variantId: 'v', movementId: 'm', sets: 3, repsMin: 5, repsMax: 10, rirTarget: 2 });
 const eq = { dumbbellWeightsKg: [5, 10, 12.5, 15], kettlebellWeightsKg: [], platesKg: [] };
 const base = (sets: SetLog[], o: Partial<ProgressionInput> = {}): ProgressionInput => ({
-  exercise: exo, sets, sessions: [row('a', 1)], pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as Level, ficheSchema: 'poussee_h', ...o,
+  exercise: exo, sets, sessions: [row('a', 1)], pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as Level, ficheSchema: 'poussee_h', now: Date.parse('2026-11-03T10:00:00.000Z'), ...o,
 });
 const opt = (o: Partial<IntensInput> = {}): IntensInput => ({
   level: 'intermediaire', movementId: 'm', schema: 'poussee_h', technical: false, adapted: false, superset: false, jump: false, tags: ['halteres'], perSide: false,
