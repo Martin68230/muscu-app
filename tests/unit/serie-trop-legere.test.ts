@@ -78,7 +78,7 @@ describe('entre séries (étalonnage) : série nettement trop légère', () => {
 describe('séance suivante après un étalonnage', () => {
   const load = ex({ variantId: 'v', sets: 3, repsMin: 5, repsMax: 10, rirTarget: 2 });
   const eq = { dumbbellWeightsKg: [8, 10, 12], kettlebellWeightsKg: [], platesKg: [] };
-  const base = { exercise: load, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as const };
+  const base = { exercise: load, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as const, now: Date.parse('2026-09-03T10:00:00.000Z') };
   const mk = (rows: { loadKg: number; reps: number; rir: number; pain?: boolean }[]) =>
     rows.map((o, i) => ({
       ...sets('c', 1, { count: 1, variantId: 'v', movementId: 'v', targetRir: 2, targetRepsMin: 5, targetRepsMax: 10, echelon: null, setIndex: i, isCalibration: true, ...o })[0],

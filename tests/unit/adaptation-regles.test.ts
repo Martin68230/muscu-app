@@ -34,7 +34,9 @@ const row = (id: string, d: number, o: Partial<WorkoutSession> = {}): WorkoutSes
 const exo = ex({ variantId: 'v', movementId: 'm', sets: 3, repsMin: 8, repsMax: 12, rirTarget: 2 });
 const eq = { dumbbellWeightsKg: [4, 6, 10, 12, 12.5, 15], kettlebellWeightsKg: [], platesKg: [] };
 const base = (sets: SetLog[], o: Partial<ProgressionInput> = {}): ProgressionInput => ({
-  exercise: exo, sets, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as Level, echelon: 1, ...o,
+  exercise: exo, sets, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as Level, echelon: 1,
+  // « Maintenant » = le lendemain de la dernière série : jamais un grand écart (ecart-entre-seances.md, testé dans ecart-seances.test.ts).
+  now: sets.length ? Math.max(...sets.map((s) => Date.parse(s.completedAt!))) + 86_400_000 : Date.parse(day(20)), ...o,
 });
 const harder: ProgVariant[] = [
   { id: 'v', nom: 'Facile', echelon: 1, niveau: 'debutant', materielOk: true, rank: 0 },
@@ -172,7 +174,7 @@ describe('Échelons (poids du corps)', () => {
   const bwEx = ex({ variantId: 'w1', movementId: 'm', sets: 2, repsMin: 8, repsMax: 15, rirTarget: 3, startLoadKg: null });
   const vars: ProgVariant[] = [1, 2].map((e) => ({ id: `w${e}`, nom: `W${e}`, echelon: e, niveau: 'debutant', materielOk: true, rank: 0 }));
   const bw = (s: SetLog[], o: Partial<ProgressionInput> = {}) =>
-    proposeProgression({ exercise: bwEx, sets: s, pregnant: false, echelon: 1, bodyweight: { variants: vars, level: 'intermediaire' }, ...o });
+    proposeProgression({ exercise: bwEx, sets: s, pregnant: false, echelon: 1, bodyweight: { variants: vars, level: 'intermediaire' }, now: Math.max(...s.map((x) => Date.parse(x.completedAt!))) + 86_400_000, ...o });
   const at = (id: string, d: number, o: Partial<SetLog> = {}) => sess(id, d, { loadKg: null, echelon: 1, variantId: 'w1', targetRepsMin: 8, targetRepsMax: 15, targetRir: 3, reps: 15, rir: 3, ...o }, 2);
   it('E2 montée d\'un échelon après 2 séances ; 1 séance : on garde (pas de répétition au-delà du haut)', () => {
     expect(bw(at('a', 1))).toMatchObject({ action: 'garder', reason: 'attente' });
