@@ -42,6 +42,7 @@ import { capCoreWeek } from './core-cap';
 import { addComplements } from './complements';
 import { addSportPrevention } from './sport-prevention';
 import { a1Allowed, lightenLegs } from './sport-legs-light';
+import { pickPlioSession, type PlioPick } from './plio-program';
 import { addCorrectifs, checkZones, enforceZoneCaps, makeRoomForNeck, fillGreyZones, fillToTarget, hasHeavyShoulderTrap, neckAllowed, zoneCapsOk } from './zones-check';
 import { zoneName } from '../zones/zones';
 export { checkZones, SLOTLESS_ZONES, slotlessFor } from './zones-check';
@@ -1157,6 +1158,20 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
 
   // Semaine A1 : jamais d'exercice de jambes (même un correctif ou un complément : hip-thrust, fente…) hors de la séance A1 (jambes protégées les veilles de match / d'entraînement).
   if (a1Label) for (const s of kept) if (s.label !== a1Label) s.exercises = s.exercises.filter((e) => !(e.slot === 'correctif' && ['squat', 'fente', 'charniere'].includes(e.schema)));
+  // R-PLIO dans les programmes (PV3-PLIO-1 à 5, D33 n° 1) : une séance de force avec jambes devient « mixte » (sauts en tête, jambes légères ensuite) quand la
+  // séance dédiée de sport ne porte pas déjà les sauts de la semaine. Jamais forcée : sans jour admissible, aucun saut (plio-program.ts).
+  const dedicatedHostsJumps = ded.kind === 'sport' && sportFamily(ctx.sports) === 'sauts' && !impactExclusion(ctx) && !ded.days.some((d) => sportMap?.[d]?.jumpLock)
+    && ded.days.some((d) => !ded.easyDays.includes(d) && jumpDayAllowed(d, heavyDays, ctx.level)) && jumpChoices(ctx).length > 0;
+  const plio: PlioPick | null = principal ? null : pickPlioSession({
+    ctx, goals: input.goals ?? [], sportPlan: p.sportPlan, sportMap, sessions: kept, dayOf, typeOf, heavyDays, a1Label, dedicatedHostsJumps, pool, budgetSec: (l) => budget.get(l) ?? dSec,
+  });
+  if (plio) {
+    const ps = kept.find((x) => x.label === plio.label)!;
+    ps.exercises = plio.exercises;
+    ps.e1Sec = plio.e1Sec;
+    ps.e2Count = plio.e2Count;
+    msgs.push(msg.plio());
+  }
   const zoneState = checkZones(kept, ctx, pool);
   // Décision du 06/11/2026 : zones orange jamais affichées (bruit : 661 cas sur 662) ; grises citées seulement si un exercice existe.
   if (zoneState.greyFixable.length) msgs.push(msg.zonesGris(zoneState.greyFixable.map(zoneName)));
@@ -1196,7 +1211,8 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
   }
   const sessions: GenSession[] = kept.map((s) => {
     const m = meta.get(s.label)!;
-    const est = estimerDuree(s);
+    const jumpsHere = plio && plio.label === s.label ? plio : null;
+    const est = estimerDuree(s) + (jumpsHere ? jumpsHere.extraSec : 0);
     let cardio: CardioItem | null = null;
     if (blockRole && (blockRole === 'principal' ? budget.has(s.label) : placedOrder.includes(s.label))) {
       const kind = blockKind(s.label, s.exercises);
@@ -1218,8 +1234,8 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
       ...(placeOfLabel(s.label) ? { place: placeOfLabel(s.label)! } : {}),
       ...(placeOfLabel(s.label) ? { place: placeOfLabel(s.label)! } : {}),
       warmup: {
-        general: general ? { ...general, sec: s.e1Sec } : null,
-        generalSec: s.e1Sec,
+        general: general ? { ...general, sec: jumpsHere ? Math.max(s.e1Sec, jumpsHere.block.warmupMin * 60) : s.e1Sec } : null,
+        generalSec: jumpsHere ? Math.max(s.e1Sec, jumpsHere.block.warmupMin * 60) : s.e1Sec,
         mobility: m.warm.slice(0, s.e2Count),
         cooldown: cooldown(ctx),
       },
@@ -1228,6 +1244,7 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
       estimatedMin: Math.ceil(total / 60 / TIME.displayRoundMin) * TIME.displayRoundMin,
       removedCore: m.removedCore,
       overBudget: est > dSec,
+      ...(jumpsHere ? { jumps: jumpsHere.block } : {}),
     };
     return cardioRole ? { ...base, cardio, totalSec: total } : base;
   });
@@ -1313,7 +1330,7 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
   {
     const probe = ropeCardio(ctx);
     // Relecteur 07/11 : une séance avec sauts (sport) la même semaine = déjà un impact : pas de corde (1 impact par semaine au plus).
-    if (probe.rope && cardioSessions.length && cardioSessions.some((s) => s.jumps)) extraMsgs.push(msg.corde('une séance avec sauts est déjà prévue cette semaine'));
+    if (probe.rope && cardioSessions.length && (plio || cardioSessions.some((s) => s.jumps))) extraMsgs.push(msg.corde('une séance avec sauts est déjà prévue cette semaine'));
     else if (probe.rope && cardioSessions.length) {
       const impactDays = new Set<number>();
       const idx = cardioSessions.findIndex((s) => ropeCardio(ctx, { d: s.weekday, heavyDays, impactDays }).rope && !s.jumps && !ded.easyDays.includes(s.weekday));
@@ -1628,6 +1645,8 @@ export function toProgramDays(p: GenProgram): ProgramDay[] {
     estimatedMin: s.estimatedMin,
     warmup: { generalSec: s.warmup.generalSec, general: item(s.warmup.general), mobility: s.warmup.mobility.map((m) => item(m)!), cooldown: item(s.warmup.cooldown) },
     exercises: [
+      // R-PLIO (PV3-PLIO-2 B) : sauts en tête de séance, avant toute série de jambes.
+      ...(s.jumps ? s.jumps.items.map((j) => jumpPlanned(j, s.jumps!)) : []),
       ...s.exercises.map((e): PlannedExercise => ({ ...plannedOf(e), ...(e.alt ? { alt: plannedOf(e.alt) } : {}) })),
       // B4 : bloc de cardio après la musculation et le retour au calme (cardio-regles.md §3.4 b).
       ...(s.cardio ? [cardioPlanned(s.cardio)] : []),

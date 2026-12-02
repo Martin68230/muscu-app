@@ -159,6 +159,7 @@ export const msg = {
   sportPlace: (noLegs: boolean) =>
     m('V-MSG-SPORT-PLACE', noLegs ? 'Ton sport sollicite déjà tes jambes : cette semaine, je programme le haut du corps. Ton sport prend de la place, j’ai décalé et allégé tes séances.' : 'Ton sport prend de la place, j’ai décalé ou allégé certaines séances.'),
   /** « Mon sport » A1 (saisie-sport-v1.md §9, point 7) : texte de `coach`, sans culpabilité. */
+  plio: () => m('V-MSG-PLIO', 'Ton sport demande des sauts : une séance par semaine commence par un petit bloc de sauts (jambes fraîches), puis tes jambes travaillent en douceur. Si tes sauts deviennent plus bas ou plus bruyants, arrête les sauts et passe à la suite. Pas de sauts sur une gêne ou une douleur.'),
   sportA1: () => m('V-MSG-SPORT-A1', 'Ton sport sollicite déjà tes jambes : cette séance les ménage ; le reste du corps travaille normalement.'),
   /** « Mon sport » A2 (saisie-sport-v1.md §9, §7 (h)) : texte obligatoire de la prévention pour les raquettes. */
   sportRaquette: () => m('V-MSG-SPORT-PREV', 'Prévention inspirée d’autres sports, non démontrée pour le tennis, le badminton, le padel ou le squash.'),

@@ -1593,3 +1593,23 @@ export const HASAN_UPPER_EXCLUDED_MUSCLES: readonly string[] = ['avant_bras', 't
 export const HASAN_LATE_MUSCLES: readonly string[] = ['grand_dorsal'];
 /** Même liste pour les muscles SECONDAIRES : la coiffe, le dentelé et le cou ne reçoivent aucun travail incident d'une fiche du jeu (cases de sécurité propres à ces zones). */
 export const HASAN_UPPER_EXCLUDED_SECONDARY: readonly string[] = ['coiffe_des_rotateurs', 'dentele_anterieur', 'cou'];
+
+/**
+ * R-PLIO dans les programmes générés (knowledge/programmes-v3.md PV3-PLIO-1 à 5, D33 n° 1) : une séance de force avec jambes devient « mixte » :
+ * sauts en tête (jambes fraîches), puis force des jambes en mode « jambes légères » (sport-legs-light.ts). PROVISOIRE / NON SOURCÉ (coach, kine).
+ * Séries par exercice (liste fermée CREER_SEANCE.plio, 3 premiers) : intermédiaire 3 + 2 + 2 séries = 44 contacts + 10 d'échauffement = 54 (cas test D28,
+ * départ 60) ; avancé 4 + 3 + 3 = 63 + 10 = 73 (départ 80). Débutant : aucun saut programmé (règle 23, D30 : version douce « Créer » seulement).
+ */
+export const PLIO_PROGRAM = {
+  series: { intermediaire: [3, 2, 2], avance: [4, 3, 3] } as Record<'intermediaire' | 'avance', readonly number[]>,
+  /** PV3-PLIO-1 (a) : le sport est un vrai objectif (rang 1 ou 2). */
+  maxGoalRank: 2,
+  /** PV3-PLIO-1 (c) / PV3-SPO-2 : à 3 séances de sport par semaine ou plus, aucun saut programmé (le sport charge déjà les jambes). */
+  maxSportPerWeek: 2,
+  /** PV3-PLIO-4 : au plus 3 exercices de jambes après les sauts. */
+  maxLegExercises: 3,
+  /** PV3-PLIO-4 : tags de matériel admis après les sauts (aucune charge). */
+  legTags: ['poids_du_corps', 'tapis', 'chaise', 'mur', 'elastique', 'mini_bande'] as readonly string[],
+  /** Séries de sauts minimales avant de retirer le bloc (R-PLIO condition 6 : on retire une série, jamais du repos). */
+  minSeries: 5,
+};
