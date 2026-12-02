@@ -24,6 +24,7 @@ statut: utilisable
 2. Décolle légèrement les épaules, la tête dans le prolongement du buste.
 3. Échelon 1 : genoux pliés au-dessus des hanches, bras le long du corps. Échelon 2 : jambes tendues juste au-dessus du sol, bras tendus derrière la tête.
 4. Garde le bas du dos collé au sol, respiration continue.
+5. Tiens la position le temps prévu, puis repose-toi doucement.
 
 ## Points d'attention
 - Si le bas du dos se décolle, ramène les jambes plus haut ou plie les genoux.

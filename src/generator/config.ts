@@ -334,6 +334,9 @@ export const TEMPS: Record<string, TempsRow> = {
   gainage: { unit: 'sec', debutant: { holdSec: 20 }, autres: { holdSec: 30 }, sets: 2, restSec: 60 }, // DÉFAUT-2
   anti_rotation: { unit: 'reps_par_cote', debutant: { reps: [6, 8] }, autres: { reps: [8, 10] }, sets: 2, restSec: 60 },
   rotation: { unit: 'reps_par_cote', debutant: { reps: [8, 10] }, autres: { reps: [10, 12] }, sets: 2, restSec: 60 },
+  // Core dynamique de schéma `gainage` (crunchs, relevés de jambes, bascule du bassin, marche de la chenille...) : répétitions, jamais un maintien chronométré
+  // (bug « Bascule du bassin 30 s », 02/12/2026). NON SOURCÉ (choix prudent, avis coach + kine). Voir GAINAGE_HOLD_IDS pour les vrais maintiens.
+  gainage_reps: { unit: 'reps', debutant: { reps: [8, 12] }, autres: { reps: [10, 15] }, sets: 2, restSec: 60 },
   porte: { unit: 'sec', debutant: { holdSec: 30 }, autres: { holdSec: 40 }, sets: 2, restSec: 60 }, // DÉFAUT-2
   hanche_laterale: { unit: 'reps', debutant: { reps: [10, 15] }, autres: { reps: [12, 15] }, sets: 2, restSec: 60 },
   cheville_mollet: { unit: 'reps', debutant: { reps: [10, 15] }, autres: { reps: [12, 15] }, sets: 2, restSec: 60 },
@@ -343,6 +346,14 @@ export const TEMPS: Record<string, TempsRow> = {
  * (jamais 0, T32) et `rirAsked = false` dit au lecteur de séance de ne pas poser la question. NON SOURCÉ.
  */
 export const TEMPS_RIR_PLACEHOLDER = 3;
+/**
+ * Fiches de schéma `gainage` qui sont de vrais isométriques (consigne « tiens / garde la position ») : seules à recevoir un maintien chronométré.
+ * Toute autre fiche `gainage` (hors FIXED_DOSE) est dosée en répétitions (TEMPS.gainage_reps). Garde-fou : tests/unit/dose-coherence-fiches.test.ts.
+ */
+export const GAINAGE_HOLD_IDS: readonly string[] = [
+  'planche', 'planche-laterale', 'planche-laterale-jambe-levee', 'planche-ballon', 'planche-bosu', 'planche-inclinee', 'planche-laterale-appui',
+  'gainage-creux', 'copenhague-court', 'marche-de-l-ours', 'marche-du-crabe', 'planche-inversee-avec-jambe-levee',
+];
 
 // ---------------------------------------------------------------------------------------------
 // Doses fixes par fiche (N4 du recontrôle lot-08-ballons-roue, docs/QUESTIONS.md Q23) — NON SOURCÉ en entier
@@ -388,6 +399,13 @@ export const FIXED_DOSE: Record<string, FixedDoseRow> = {
   // Superman alterné et nage au sol (lot 03, relecteur 13/11/2026) : 2 séries de 6 à 8 répétitions lentes, sans charge (NON SOURCÉ, comme les autres du lot).
   'superman-alterne': GAINAGE_DYNAMIQUE_DOSE,
   'nage-au-sol': GAINAGE_DYNAMIQUE_DOSE,
+  // Roulé suspendu aux sangles : mouvement de roue, même plafond que la roue abdominale (2 séries, 6 à 8 répétitions lentes).
+  'roule-de-l-abdomen-suspendu-aux-sangles': GAINAGE_DYNAMIQUE_DOSE,
+  // Avis relecteur 02/12/2026 : mouvements dynamiques plus exigeants, plafonnés comme le gainage dynamique (6-8 répétitions lentes).
+  'planche-appui-haut-sur-les-mains-puissance': GAINAGE_DYNAMIQUE_DOSE,
+  'montee-de-hanche-laterale-aux-barres-paralleles': GAINAGE_DYNAMIQUE_DOSE,
+  // Relevé turc : 1 à 3 répétitions par côté (repère de la fiche), 2 séries, sans maintien chronométré.
+  'releve-turc-a-la-kettlebell': { unit: 'reps_par_cote', reps: [1, 3], sets: 2, restSec: 90 },
 };
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 // Dose de base (V-DOSE §3.2, V-TEMPS §3.3) puis plafonds de sécurité (appliquerPlafonds, V-PRIO §6.0 : P-CAP, P-GROS).
 import {
-  D4_FICHE_DOSE, D_CLASS, DOSE, doseLimitOf, MAIN_EXERCISE_SLOTS, PILLAR_CHARGED_MAX_SETS, FINE_LOAD_TAGS, FIXED_DOSE, FIXED_LOAD_TAGS, HOLD_RANGE, PAIN_MIN_REPS, PREGNANCY, PREGNANCY_MAX_HOLD_SEC, REPS_FLOOR, REPS_TABLE,
+  D4_FICHE_DOSE, D_CLASS, DOSE, doseLimitOf, MAIN_EXERCISE_SLOTS, PILLAR_CHARGED_MAX_SETS, FINE_LOAD_TAGS, FIXED_DOSE, FIXED_LOAD_TAGS, GAINAGE_HOLD_IDS, HOLD_RANGE, PAIN_MIN_REPS, PREGNANCY, PREGNANCY_MAX_HOLD_SEC, REPS_FLOOR, REPS_TABLE,
   RIR1_ONLY_TAGS, SAFE_LOAD_TAGS, SALLE_HOME_SUFFIX, TECHNICAL_CAP_FICHES, TECHNICAL_MAX_REPS, TECHNICAL_NO_LOW_FICHES, TEMPS, TEMPS_RIR_PLACEHOLDER,
   TRACTION_FICHES, TRACTION_RULE, CHARGEABLE_TAGS,
 } from './config';
@@ -53,7 +53,9 @@ function baseDose(c: Candidate, slot: SlotKey, ctx: Ctx) {
       role,
     } as const;
   }
-  const temps = TEMPS[c.fiche.schema];
+  // Core dynamique de schéma `gainage` : répétitions, pas de maintien (seuls les isométriques de GAINAGE_HOLD_IDS en gardent un).
+  const tempsKey = c.fiche.schema === 'gainage' && !GAINAGE_HOLD_IDS.includes(c.fiche.id) ? 'gainage_reps' : c.fiche.schema;
+  const temps = TEMPS[tempsKey];
   if (temps) {
     const row = ctx.level === 'debutant' ? temps.debutant : temps.autres;
     const unit = temps.unit === 'reps' && unilateral ? 'reps_par_cote' : temps.unit;

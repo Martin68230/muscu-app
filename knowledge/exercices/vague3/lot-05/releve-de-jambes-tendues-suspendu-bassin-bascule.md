@@ -37,7 +37,7 @@ statut: utilisable
 - plus-dur : pique-suspendu
 
 ## Repères de dosage
-Aucune valeur sourcée. Proposition du convertisseur, NON SOURCÉ, à valider par `kine` : 2 à 3 séries de 20 à 40 secondes, réserve >= 2, repos 45 à 60 secondes.
+Aucune valeur sourcée. Proposition du convertisseur, NON SOURCÉ, à valider par `kine` : 2 séries de 8 à 15 répétitions contrôlées (jamais un maintien chronométré), réserve >= 2, repos 60 secondes.
 
 ## Sécurité et contre-indications
 Repris par `kine` le 2026-11-15 d'après le geste réel (cases d'abord posées par règles, puis corrigées). Règles communes R1 à R10 et grossesse (G) : knowledge/regles-securite-communes.md. Rien ici n'est un diagnostic : l'app parle seulement de zone et de niveau de gêne. Tous les choix par zone et par niveau sont des choix prudents NON SOURCÉS.

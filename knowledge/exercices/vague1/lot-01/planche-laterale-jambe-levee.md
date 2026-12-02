@@ -22,7 +22,7 @@ statut: utilisable
 1. Mets-toi en planche latérale : appui sur l'avant-bras (coude sous l'épaule) ou sur la main, corps aligné de la tête aux pieds.
 2. Serre le ventre et pousse le sol pour que les hanches restent hautes.
 3. Lève la jambe du dessus, genou tendu, sans tourner le bassin.
-4. Garde la jambe levée un instant, puis repose-la sans perdre l'alignement.
+4. Tiens la position, jambe levée, le temps prévu, puis repose-la sans perdre l'alignement.
 5. Fais l'autre côté.
 
 ## Points d'attention

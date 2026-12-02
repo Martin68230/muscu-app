@@ -38,7 +38,7 @@ statut: utilisable
 - plus-dur : gainage-creux
 
 ## Repères de dosage
-Aucune valeur sourcée. Proposition du convertisseur, NON SOURCÉ, à valider par `kine` : 2 à 3 séries de 20 à 40 secondes, réserve >= 2, repos 45 à 60 secondes.
+Aucune valeur sourcée. Proposition du convertisseur, NON SOURCÉ, à valider par `kine` : 2 séries de 10 à 15 répétitions, chaque répétition tenue 2 à 3 s, réserve >= 2, repos 60 secondes.
 
 ## Sécurité et contre-indications
 Reprise par `kine` le 2026-11-15 d’après le geste réel décrit dans les consignes : zones réellement sollicitées, une action par case, jamais plus permissif en montant de niveau, niveau 3 = retirer. Les tableaux par zone sont NON SOURCÉS (choix prudents, extrapolation). Rien ici n’est un diagnostic.
