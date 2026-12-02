@@ -29,7 +29,7 @@ import { estimateDaySec, fillExerciseTime, repsCeilingOf, sessionLimitMin } from
 /** Entrées de l'adaptation automatique (knowledge/adaptation-regles.md) pour proposeProgression. */
 export type AdaptInput = Pick<
   ProgressionInput,
-  'level' | 'zonesOfFiche' | 'zonesOfMovement' | 'variants' | 'technical' | 'ficheMaxSets' | 'missedSinceLast' | 'now' | 'holdSchema' | 'ficheSchema' | 'holdMaxSec' | 'restMaxSec' | 'adaptEvents' | 'intensity'
+  'level' | 'zonesOfFiche' | 'zonesOfMovement' | 'variants' | 'technical' | 'ficheMaxSets' | 'missedSinceLast' | 'now' | 'holdSchema' | 'ficheSchema' | 'holdMaxSec' | 'restMaxSec' | 'adaptEvents' | 'intensity' | 'muscles'
 >;
 
 export interface PlayerData {
@@ -298,6 +298,7 @@ export async function loadPlayerData(fiches: Fiche[], profile: Profile, excludeS
         // Maintiens : schéma de la fiche ; 30 s au plus si le même jour de programme contient une charge lourde (CORE-ORD-4, lecture sans emplacement).
         holdSchema: ex.unit === 'sec' ? fiche?.schema : undefined,
         ficheSchema: fiche?.schema,
+        muscles: fiche && gctx ? { main: fiche.musclesPrincipaux, musclesOf: (id) => gctx.fichesById.get(id)?.musclesPrincipaux ?? [] } : undefined,
         holdMaxSec: ex.unit === 'sec' && heavyDayOf(ex) ? CORE_HEAVY_MAX_HOLD_SEC : undefined,
         intensity: gctx && fiche && variant ? {
           repsCeiling: repsCeilingOf(ex, fiche, variant, gctx),
@@ -321,6 +322,11 @@ export function applyGapOf(data: PlayerData, day: ProgramDay, nowMs: number, rep
     sets, level, nowMs, pregnant: data.pregnant,
     loadsFor: (ex, kg) => data.ctx.availableLoadsKg(ex, kg),
     downOf: (ex) => data.ctx.echelonInfo?.(ex)?.down ?? null,
+    // MUS-1 : écart par muscle principal pour baisser ; MUS-10 : impact / technique gardent l'écart exact.
+    mainOf: (ex) => data.adaptOf?.(ex).muscles?.main ?? [],
+    musclesOf: (id) => data.fiches.find((f) => f.id === id)?.musclesPrincipaux ?? [],
+    exactOf: (ex) => !!ex.jump || !!data.adaptOf?.(ex).technical,
+    frozenOf: (ex) => data.frozen || !!data.adaptOf?.(ex).missedSinceLast || painFrozen({ movementId: ex.movementId, zones: data.adaptOf?.(ex).zonesOfFiche, sets, sessions: data.sessions, zonesOfMovement: data.adaptOf?.(ex).zonesOfMovement }),
     lastLoad: (variantId) => lastWorkLoad(sets, variantId),
   });
 }
