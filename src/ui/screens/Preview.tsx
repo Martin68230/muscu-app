@@ -17,7 +17,7 @@ import { isCardioDay } from '../../generator';
 import { GainToggle, gainDisabledReason } from '../GainToggle';
 import { acceptEchelon, answerLevel, cancelArrivals, computeProposals, loadEvents, recordAdaptResult, refuseEchelon, staleArrivals, type MoveProposal, type ProposalItem, type ProposalSet } from '../../session/progression-store';
 import { SessionError } from '../../session/engine';
-import { applyEnvOf, asGenFiches, catchUpOf, intensityFirstOf } from '../session/launch';
+import { applyEnvOf, applyGapOf, asGenFiches, catchUpOf, intensityFirstOf } from '../session/launch';
 import { exName, lineText, ficheOf, variantOf, withSides } from '../session/text';
 import { unlockSound } from '../session/sound';
 import { acquireWakeLock } from '../session/wakelock';
@@ -339,6 +339,12 @@ export function SessionPreview({ profile, onBegin }: { profile: Profile; onBegin
           catchUpSwap = cu.swapped;
           adapt = { ...adapt, day: cu.day };
         }
+      }
+      // Écart depuis la dernière séance de chaque exercice : même calcul qu'au démarrage (app.tsx), jamais pendant la reprise douce.
+      if (pdata && !plan?.state.actif) {
+        const base = adapt.day ?? next.day;
+        const gapDay = applyGapOf(pdata, base, Date.now(), false);
+        if (gapDay !== base) adapt = { ...adapt, day: gapDay };
       }
       if (plan) reprise = { texts: plan.start.texts, day: plan.state.actif ? plan.day : null, active: plan.state.actif };
       // SUP-2 point 7 : première séance d'un exercice de la paire -> exercices faits un par un (texte de la séance 1).

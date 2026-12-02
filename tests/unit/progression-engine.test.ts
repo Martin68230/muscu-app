@@ -117,7 +117,7 @@ describe('exercices à charge : corrections des écarts F5 (§7)', () => {
   // 10 -> 12 kg = +20 % : dans le plafond de saut (adaptation-regles.md C6 ; 12,5 kg serait +25 %).
   const eq = { dumbbellWeightsKg: [8, 10, 12], kettlebellWeightsKg: [], platesKg: [] };
   // Intermédiaire : une séance au sommet suffit (adaptation-regles.md C3 ; débutant : 2 séances).
-  const base = { exercise: load, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as const };
+  const base = { exercise: load, pregnant: false, variantTags: ['halteres'], equipment: eq, level: 'intermediaire' as const, now: Date.parse('2026-09-03T10:00:00.000Z') };
   it('séance valable : le nombre de séries prévues est celui de CETTE séance, pas du plan actuel', () => {
     const two = mk('a', 1).slice(0, 2);
     const row = session('a', 1, { planSets: 2 });

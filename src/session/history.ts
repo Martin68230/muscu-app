@@ -17,6 +17,7 @@ import { decideIntensity, type IntensityDecision, type IntensityTime } from './i
 import { deloadGapBlocked, deloadLoad, deloadSignal, deloadWeekActive, laterActive, pendingAdapt, restSignal } from './adapt-accept';
 import { evaluateEchelon, firstFinishedAt, levelIndex, proposeHold, type EchelonProposal, type ProgVariant } from './progression';
 import { CALIBRATION_JUMP, PROGRESSION, type ProgressionConfig } from './progression-config';
+import { gapOf } from './gap';
 import { INTENS_TEXT, intensifyOptions, intensSignal, type IntensInput, type IntensOption } from './intensification';
 
 /** Pas de charge quand aucun palier réel n'est connu (barre sans disques déclarés, machine, sac à dos…). Valeur prudente, NON SOURCÉ. */
@@ -69,7 +70,7 @@ export function availableLoadsFor(tags: readonly string[], eq: Pick<EquipmentPro
 // ----- Proposition de progression -----
 export type ProgressionReason =
   | 'etalonnage' | 'douleur' | 'plafond' | 'grossesse' | 'maintien' | 'incomplet' | 'double_progression' | 'sommet' | 'baisse' | 'garder' | 'symptome'
-  | 'echelon' | 'reprise' | 'paire'
+  | 'echelon' | 'reprise' | 'paire' | 'ecart'
   // adaptation-regles.md : +1 série (C7), version plus dure (C8), saut trop grand (C6), critère à confirmer (C3), séance manquée (§8),
   // débutant après un échec (C1), réserve sous la cible (C2), +répétitions (C4 / E3).
   | 'serie' | 'variante' | 'saut' | 'attente' | 'manquee' | 'apprentissage' | 'reserve' | 'repetitions'
@@ -102,6 +103,8 @@ export interface Progression {
   exerciseProposal?: boolean;
   /** intensification-au-sommet.md (PROVISOIRE) : au sommet et nettement trop facile, techniques au choix (suggestion, rien n'est appliqué). */
   intensify?: IntensOption[];
+  /** ecart-entre-seances.md (PROVISOIRE) : jours depuis la dernière séance de cet exercice et palier appliqué (absent : écart normal). */
+  gap?: { days: number; tier: 'moyen' | 'long' | 'tres_long' };
 }
 
 /** F6 : exercice sans charge à échelons (poids du corps, élastique) : la clé de suivi est (fiche, échelon), pas la variante. */
@@ -196,7 +199,7 @@ export function withoutCreatedSets<T extends { sets: readonly SetLog[]; sessions
   return created.size || imported.size ? { ...i, sets: i.sets.filter((x) => !imported.has(x.sessionId) && (!created.has(x.sessionId) || x.pain)) } : i;
 }
 
-export function proposeProgression(i0: ProgressionInput): Progression {
+function proposeProgressionCore(i0: ProgressionInput): Progression {
   const i = withoutCreatedSets(i0);
   const ex = i.exercise;
   const bw = i.bodyweight;
@@ -547,3 +550,33 @@ export function gentlerAlternative(ficheId: string, input: GeneratorInput): { fi
 }
 
 export { fmtKg };
+
+/** Raisons de sécurité dont le texte propre (douleur, gel…) reste affiché : l'écart s'y ajoute sans jamais autoriser de hausse. */
+const GAP_KEEPS_TEXT: readonly ProgressionReason[] = ['douleur', 'symptome', 'manquee', 'apprentissage'];
+
+/**
+ * ecart-entre-seances.md (PROVISOIRE) : un écart de plusieurs jours depuis la dernière séance du même exercice ne laisse jamais monter
+ * (moyen), fait reprendre un cran plus léger (long) ou en étalonnage (très long) ; le plan de la séance est ajusté par applyGapToDay.
+ * La reprise douce (séance manquée) garde la priorité : aucun texte d'écart en même temps.
+ */
+export function proposeProgression(i0: ProgressionInput): Progression {
+  const p = proposeProgressionCore(i0);
+  if (i0.repriseActive || p.action === 'etalonnage' || p.reason === 'reprise') return p;
+  const i = withoutCreatedSets(i0);
+  const ex = i.exercise;
+  const bw = i.bodyweight;
+  const last = bw && i.echelon !== undefined ? lastTimeEchelon(i.sets, ex.movementId, i.echelon, i.excludeSessionId) : lastTime(i.sets, ex.variantId, i.excludeSessionId);
+  if (!last) return p;
+  const cur = bw ? null : last.loadKg;
+  const g = gapOf({
+    movementId: ex.movementId, sets: i.sets, level: i.level ?? bw?.level ?? 'debutant', nowMs: i.now ?? Date.now(), curKg: cur,
+    loads: cur === null ? [] : availableLoadsFor(i.variantTags ?? [], i.equipment ?? { dumbbellWeightsKg: [], kettlebellWeightsKg: [], platesKg: [] }, cur),
+    hold: ex.unit === 'sec', easierExists: !!bw?.variants.some((v) => v.echelon === (i.echelon ?? 0) - 1 && v.materielOk), pregnant: i.pregnant, excludeSessionId: i.excludeSessionId,
+  });
+  if (!g) return p;
+  const gap = { days: g.days, tier: g.tier as 'moyen' | 'long' | 'tres_long' };
+  if (p.action === 'baisse') return { ...p, gap };
+  // Toute hausse devient « garder » (jamais de montée au retour d'un écart) ; douleur / gel : leur texte reste, l'écart s'ajoute.
+  if (p.action === 'hausse') return { action: 'garder', loadKg: last.loadKg, echelon: i.echelon ?? null, reason: 'ecart', text: g.text, gap };
+  return { ...p, gap, intensify: undefined, text: GAP_KEEPS_TEXT.includes(p.reason) ? `${g.text} ${p.text}`.trim() : g.text };
+}

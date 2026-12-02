@@ -17,7 +17,7 @@ import { SessionController } from './session/store';
 import { SessionPreview } from './ui/screens/Preview';
 import { SessionPlayer } from './ui/screens/Player';
 import { recordCatchUpLog } from './zones/catchup-log';
-import { applyEnvOf, catchUpOf, loadPlayerData, type PlayerData } from './ui/session/launch';
+import { applyEnvOf, applyGapOf, catchUpOf, loadPlayerData, type PlayerData } from './ui/session/launch';
 import { applyAccepted } from './session/adapt-accept';
 import { recordAdaptResult } from './session/progression-store';
 import { list, listTrusted } from './data/repo';
@@ -126,7 +126,9 @@ export function App() {
     const catchUp = catchUpOf(data, program, dayIndex, accepted.day, !!plan?.state.actif, Date.now());
     // RAT-2 / RAT-3 : petit journal local (zones basses de la semaine, exercice rattrapé, cause) ; jamais une donnée de santé.
     if (catchUp?.weekKey) await recordCatchUpLog(catchUp.weekKey, catchUp.log);
-    const controller = await SessionController.start(program, dayIndex, data.ctx, undefined, { day: plan?.state.actif ? plan.day : catchUp?.day ?? accepted.day });
+    // Écart depuis la dernière séance de chaque exercice (ecart-entre-seances.md) : jamais en même temps que la reprise douce.
+    const startDay = plan?.state.actif ? plan.day : applyGapOf(data, catchUp?.day ?? accepted.day, Date.now(), false);
+    const controller = await SessionController.start(program, dayIndex, data.ctx, undefined, { day: startDay });
     await recordAdaptResult(accepted).catch(() => undefined);
     if (plan) await saveReprise(() => plan.state);
     data.repriseActive = !!plan?.state.actif;
