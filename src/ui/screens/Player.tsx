@@ -374,7 +374,8 @@ export function SessionPlayer({ controller: ctl, data, profile, onClose, onEditI
       } else if (s && s.action === 'garder') {
         const sansCharge = s.loadKg === null && s.echelon !== null;
         const easy = r.entry.rir !== null && r.entry.rir !== undefined && r.entry.rir >= INTENSIFY.minRir;
-        const text = r.echelonTop ? (easy ? PROGRESSION_TEXT.sommetVersionFacile : PROGRESSION_TEXT.sommetVersion) : r.waitClean ? PROGRESSION_TEXT.attenteSerie : sansCharge ? PROGRESSION_TEXT.garderVersionSeule : PROGRESSION_TEXT.garder;
+        const beginnerHere = (data.adaptOf?.(day.exercises[r.entry.exercise])?.level ?? 'debutant') === 'debutant';
+        const text = r.moreReps !== undefined ? (beginnerHere ? PROGRESSION_TEXT.tresFacileRepsDebutant(r.moreReps) : PROGRESSION_TEXT.tresFacileReps(r.moreReps)) : r.easyUp ? (beginnerHere ? PROGRESSION_TEXT.tresFacileDebutant : PROGRESSION_TEXT.tresFacileMonter) : r.echelonTop ? (easy ? PROGRESSION_TEXT.sommetVersionFacile : PROGRESSION_TEXT.sommetVersion) : r.waitClean ? PROGRESSION_TEXT.attenteSerie : sansCharge ? PROGRESSION_TEXT.garderVersionSeule : PROGRESSION_TEXT.garder;
         setSuggestion({ exercise: r.entry.exercise, text });
       }
       else setSuggestion(null);
