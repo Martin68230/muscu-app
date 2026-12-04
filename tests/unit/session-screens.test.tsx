@@ -260,9 +260,9 @@ describe('superset', () => {
     expect(screen.getByText(`Superset : ${byName(DB_PRESS.id).nom} puis ${byName(CURL.id).nom}`)).toBeTruthy();
     await click('Série faite');
     await waitFor(() => expect(ctl.state.rest?.kind).toBe('transition'), { timeout: 8000 });
-    expect(await screen.findByText('Enchaîne vite', {}, { timeout: 8000 })).toBeTruthy();
-    expect(screen.getByText(byName(CURL.id).nom)).toBeTruthy();
-    await click('Passer le repos');
+    expect(await screen.findByText(`Enchaîne avec ${byName(CURL.id).nom}`, {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.getAllByText(byName(CURL.id).nom).length).toBeGreaterThan(0);
+    await click('Enchaîner');
     await waitFor(() => expect(ctl.state.rest).toBeNull(), { timeout: 8000 });
     await click('Série faite');
     await waitFor(() => expect(ctl.state.rest?.kind).toBe('repos'), { timeout: 8000 });
