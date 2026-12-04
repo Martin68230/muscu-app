@@ -36,10 +36,12 @@ const PROFILS: [string, GeneratorInput, string[]][] = [
   // 06/11/2026, tag explicite ancrage_porte (case décochée par défaut, non supposée présente) : les profils 1 et 3 (élastique sans ancrage de porte) perdent
   // les variantes d'élastique ancrées en haut d'une porte (abduction / adduction élastique, travail des péroniers) ; fessiers moyens, abducteurs (profil 1)
   // et péroniers (profil 3) restent gris, cités dans le message. Vérifié : avec la case cochée, aucune de ces exceptions n'est nécessaire.
+  // 04/12/2026 (R-PLIO programmée, avis coach, aucun plafond relâché) : profil 4, la séance mixte (sauts en tête ~8 min, PV3-PLIO-5) prend le temps de deux accessoires
+  // de la séance de 45 min ; trapèzes bas et transverse (petites zones, par manque de temps) restent gris, cités dans V-MSG-ZONES-GRIS ; tirage_1 et correctif d'épaule gardés.
   ['1 débutant muscle maison', demo({ level: 'debutant', daysPerWeek: 3 }, eq(HE), 'muscle'), ['mollets_soleaire', 'tibiaux', 'peroniers', 'fessiers_moyen', 'abducteurs']],
   ['2 intermédiaire force salle 4 j', demo({ level: 'intermediaire', daysPerWeek: 4, sessionDurationMin: 60, place: 'salle', salleAccess: true }, salle, 'force'), ['coiffe_rotateurs', 'carre_des_lombes']],
   ['3 perte de gras + cardio', demo({ level: 'intermediaire', daysPerWeek: 3 }, eq(HE), 'perte_gras', 'cardio'), ['trapezes_bas', 'coiffe_rotateurs', 'carre_des_lombes', 'abducteurs', 'mollets_soleaire', 'tibiaux', 'peroniers']],
-  ['4 volley', demo({ level: 'intermediaire', daysPerWeek: 3, sports: ['volley'] }, eq(E), 'sport'), ['epaules_cote', 'fessiers_moyen', 'coiffe_rotateurs', 'carre_des_lombes', 'tibiaux']],
+  ['4 volley', demo({ level: 'intermediaire', daysPerWeek: 3, sports: ['volley'] }, eq(E), 'sport'), ['epaules_cote', 'fessiers_moyen', 'coiffe_rotateurs', 'carre_des_lombes', 'tibiaux', 'trapezes_bas', 'transverse']],
   ['5 débutant sans matériel', demo({ level: 'debutant', daysPerWeek: 3 }, eq(['poids_du_corps', 'tapis']), 'muscle'), ['epaules_cote', 'triceps_long_chef', 'tibiaux', 'biceps', 'avant_bras', 'mollets_soleaire', 'trapezes_haut']],
   ['6 avancé salle 5 j', demo({ level: 'avance', daysPerWeek: 5, sessionDurationMin: 75, place: 'salle', salleAccess: true }, salle, 'muscle'), ['trapezes_haut', 'coiffe_rotateurs', 'abducteurs', 'carre_des_lombes', 'trapezes_bas']],
   // 15/11/2026 (fiches du jeu hasaneyldrm, rotation de variété) : profil 5, trapèzes (haut) et profil 6, trapèzes (bas) peuvent rester gris selon les fiches tirées dans la semaine ; cités dans le message V-MSG-ZONES-GRIS, aucun plafond relâché.

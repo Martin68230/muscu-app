@@ -82,6 +82,21 @@ export function programJumpBlock(ctx: Ctx, series: readonly number[]): JumpBlock
 const seriesOf = (b: JumpBlock): number => b.items.reduce((a, x) => a + x.sets, 0);
 const contactsOf = (b: JumpBlock): number => b.items.reduce((a, x) => a + x.sets * x.reps, 0) + JUMPS.warmupBounces;
 
+/**
+ * PV3-PLIO-4 : jambes légères (bilatéral, sans charge, 2 séries, réserve >= 3), au plus 3 exercices de jambes, tags sans charge ; ce qui dépasse est retiré
+ * (jamais reporté). Idempotent : rappelé après les ajouts du générateur (remplissage, compléments) pour que la séance mixte reste légère.
+ */
+export function lightMixed(s: Sess, pool: readonly Fiche[], ctx: Ctx): void {
+  lightenLegs(s, pool, ctx);
+  let legs = 0;
+  s.exercises = s.exercises.filter((e) => {
+    if (!LEG_SCHEMAS.includes(e.schema)) return true;
+    if (e.tags.some((t) => !P.legTags.includes(t)) || legs >= P.maxLegExercises) return false;
+    legs++;
+    return true;
+  });
+}
+
 /** Retire une série de sauts (la dernière), jamais du repos (condition 6) ; renvoie false si le minimum est atteint. */
 function trimOne(b: JumpBlock): boolean {
   if (seriesOf(b) <= P.minSeries) return false;
@@ -120,15 +135,7 @@ export function pickPlioSession(i: PlioInput): PlioPick | null {
     .sort((a, b) => gapOf(b.d) - gapOf(a.d) || a.d - b.d);
   for (const { s } of cands) {
     const trial: Sess = { ...s, exercises: s.exercises.map((e) => ({ ...e })) };
-    lightenLegs(trial, i.pool, ctx);
-    // PV3-PLIO-4 : au plus 3 exercices de jambes, tags sans charge ; ce qui dépasse est retiré (jamais reporté).
-    let legs = 0;
-    trial.exercises = trial.exercises.filter((e) => {
-      if (!LEG_SCHEMAS.includes(e.schema)) return true;
-      if (e.tags.some((t) => !P.legTags.includes(t)) || legs >= P.maxLegExercises) return false;
-      legs++;
-      return true;
-    });
+    lightMixed(trial, i.pool, ctx);
     const block = programJumpBlock(ctx, series);
     if (!block) return null;
     // V-DUREE (duration.ts) : le temps du bloc de sauts est pris sur les accessoires (jamais un pilier, jamais le noyau, jamais du repos) ; sinon une série
