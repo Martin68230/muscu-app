@@ -142,7 +142,9 @@ export type MessageId =
   | 'V-MSG-SPORT-PLACE'
   // D33 (programmes-v3.md §6, PV3-CAR-3) : séance de cardio incluse par défaut en perte de gras.
   | 'V-MSG-CARDIO-DEFAUT'
-  | 'V-MSG-CORDE';
+  | 'V-MSG-CORDE'
+  // R-PLIO dans les programmes : séance mixte (sauts en tête, jambes légères ensuite).
+  | 'V-MSG-PLIO';
 export interface GenMessage {
   id: MessageId;
   text: string;
@@ -304,6 +306,8 @@ export interface GenSession {
   cardio?: CardioItem | null;
   /** Durée totale estimée (s) : musculation + bloc de cardio. */
   totalSec?: number;
+  /** R-PLIO (PV3-PLIO-2 B) : bloc de sauts en tête de séance (séance « mixte » : jambes légères ensuite), ou absent. */
+  jumps?: JumpBlock | null;
 }
 /** D25 (STR-REP-6, STR-REP-11, STR-REP-12) : jour léger proposé, jamais exigé (échauffement court + mobilité, sans charge). */
 export interface GenLightDay {
