@@ -20,7 +20,7 @@ statut: utilisable
 ## Consignes
 1. Allonge-toi sur le côté, avant-bras au sol sous l'épaule, genou (ou pied) du dessus sur l'assise d'une chaise stable.
 2. Lève le bassin du sol en appuyant la jambe du dessus contre la chaise : le corps forme une ligne droite.
-3. Garde cette position en serrant le ventre ; la jambe du dessous reste libre.
+3. Tiens cette position en serrant le ventre ; la jambe du dessous reste libre.
 4. Redescends lentement et change de côté.
 5. Si le bassin tombe ou si l'aine tire, redescends.
 

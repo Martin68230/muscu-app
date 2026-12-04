@@ -39,7 +39,7 @@ statut: utilisable
 - plus-dur : aucun
 
 ## Repères de dosage
-Aucune valeur sourcée. Proposition du convertisseur, NON SOURCÉ, à valider par `kine` : 2 à 3 séries de 20 à 40 secondes, réserve >= 2, repos 45 à 60 secondes.
+Aucune valeur sourcée. Proposition du convertisseur, NON SOURCÉ, à valider par `kine` : 2 séries de 8 à 15 répétitions contrôlées (jamais un maintien chronométré), réserve >= 2, repos 60 secondes.
 
 ## Sécurité et contre-indications
 Cases posées par règles d’après les fiches du même schéma et du même muscle, puis reprises par `kine` le 2026-11-15 d’après le geste réel (nom, consignes, variantes, matériel). Prudence maximale en cas de doute. Les tableaux par zone sont NON SOURCÉS (choix prudents). Rien ici n’est un diagnostic.
