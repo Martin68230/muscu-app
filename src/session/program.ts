@@ -356,6 +356,7 @@ export function veilleMuscles(
 }
 
 // ----- Séance du jour -----
+const localKey = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export interface NextSession {
   dayIndex: number;
   day: ProgramDay;
@@ -426,8 +427,40 @@ export function nextSession(program: Program, sessions: readonly WorkoutSession[
     day,
     tooSoon: availableAtMs !== null && nowMs < availableAtMs,
     availableAtMs,
-    scheduledToday: day.weekday === weekdayToday || shiftedToday,
+    // Jour de séance du calendrier (rotation : la prochaine séance prend le prochain jour prévu, voir projectedDaysFor) : prévue
+    // aujourd'hui si aujourd'hui est un jour de séance du programme et qu'aucune séance n'est déjà faite aujourd'hui.
+    scheduledToday: day.weekday === weekdayToday || shiftedToday || (!done.some((s) => !s.created && localKey(new Date(s.endedAt ?? s.startedAt ?? s.plannedDate)) === todayKey) &&program.days.some((d) => d.weekday === weekdayToday)),
   };
+}
+
+/**
+ * Séances prévues un jour donné, à partir d'aujourd'hui, DANS L'ORDRE DE LA ROTATION (même source que l'accueil : `nextSession`).
+ * Cause du décalage accueil / calendrier : l'accueil suit la rotation (la prochaine séance non faite), le calendrier plaçait chaque
+ * séance sur son jour de semaine d'origine. Ici, les jours de séance à venir (aujourd'hui compris, sauf si une séance est déjà faite
+ * aujourd'hui) reçoivent les séances dans l'ordre : le premier jour prévu = la séance de l'accueil, le suivant = celle d'après, etc.
+ * `null` : date passée ou aujourd'hui déjà fait (le calendrier garde alors le jour de semaine d'origine).
+ */
+export function projectedDaysFor(program: Program, sessions: readonly WorkoutSession[], nowMs: number, date: string): ProgramDay[] | null {
+  const n = program.days.length;
+  const next = nextSession(program, sessions, nowMs);
+  if (!n || !next) return null;
+  const key = localKey;
+  const now = new Date(nowMs);
+  const todayKey = key(now);
+  if (date < todayKey) return null;
+  const doneToday = sessions.some((s) => !s.deletedAt && s.status === 'faite' && !s.created && key(new Date(s.endedAt ?? s.startedAt ?? s.plannedDate)) === todayKey);
+  if (date === todayKey && doneToday) return null;
+  const [y, m, d0] = todayKey.split('-').map(Number);
+  let k = 0;
+  for (let i = doneToday ? 1 : 0; ; i++) {
+    const cur = new Date(y, m - 1, d0 + i);
+    const ck = key(cur);
+    if (ck > date || i > 400) return [];
+    const wd = (cur.getDay() + 6) % 7;
+    const count = program.days.filter((x) => x.weekday === wd).length;
+    if (ck === date) return Array.from({ length: count }, (_, j) => program.days[(next.dayIndex + k + j) % n]);
+    k += count;
+  }
 }
 
 export async function getNextSession(nowMs: number): Promise<NextSession | null> {

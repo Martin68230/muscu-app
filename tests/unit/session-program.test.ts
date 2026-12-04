@@ -3,7 +3,7 @@ import { ensureLocalUser } from '../../src/data/bootstrap';
 import { create, list, update } from '../../src/data/repo';
 import { importData, exportData, wipeAllData } from '../../src/data/backup';
 import type { Program, WorkoutSession } from '../../src/data/model';
-import { computeInputsHash, ensureActiveProgram, GENERATOR_VERSION, getActiveProgram, nextSession, programPreview } from '../../src/session/program';
+import { computeInputsHash, ensureActiveProgram, GENERATOR_VERSION, getActiveProgram, nextSession, programPreview, projectedDaysFor } from '../../src/session/program';
 import { isCardioDay } from '../../src/generator';
 import { FICHES, mk, PROFILES } from './generator-helpers';
 
@@ -241,7 +241,35 @@ describe('séance du jour (rotation A, B, C)', () => {
 
   it('indique si la séance est prévue aujourd’hui (jour de la semaine du programme)', () => {
     expect(nextSession(prog(), [], MON)!.scheduledToday).toBe(true); // A = lundi
-    expect(nextSession(prog(), [done(0, '2026-10-19T09:00:00.000Z')], MON)!.scheduledToday).toBe(false); // B = mercredi
+    // B = mercredi, mais lundi est un jour de séance du programme : la séance suivante de la rotation est prévue aujourd'hui (même ordre que le calendrier)
+    expect(nextSession(prog(), [done(0, '2026-10-19T09:00:00.000Z')], MON)!.scheduledToday).toBe(true);
+    // jour de repos du programme (mardi) : « quand tu veux »
+    expect(nextSession(prog(), [], MON + 24 * 3600 * 1000)!.scheduledToday).toBe(false);
+  });
+
+  it('calendrier = accueil : les jours à venir reçoivent les séances dans l’ordre de la rotation (même séance, même nom)', () => {
+    const p = prog();
+    const sessions = [done(0, '2026-10-19T09:00:00.000Z')]; // A faite : B est la prochaine
+    const next = nextSession(p, sessions, MON)!;
+    const key = (off: number) => { const d = new Date(MON + off * 24 * 3600 * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    expect(projectedDaysFor(p, sessions, MON, key(0))?.map((d) => d.label)).toEqual([next.day.label]); // aujourd'hui (lundi) = la prochaine de l'accueil
+    expect(projectedDaysFor(p, sessions, MON, key(1))).toEqual([]); // mardi : repos
+    expect(projectedDaysFor(p, sessions, MON, key(2))?.map((d) => d.label)).toEqual(['Séance C']); // mercredi : la suivante
+    expect(projectedDaysFor(p, sessions, MON, key(4))?.map((d) => d.label)).toEqual(['Séance A']); // vendredi : on reboucle
+    expect(projectedDaysFor(p, sessions, MON, key(-1))).toBeNull(); // passé : jour de semaine d'origine
+  });
+
+  it('faite un autre jour : le calendrier se met à jour sans contradiction', () => {
+    const p = prog();
+    const nowMon = MON;
+    // B faite lundi (jour d'A) : aujourd'hui est fait, la suite part de demain
+    const sessions = [done(0, '2026-10-19T09:00:00.000Z'), done(1, new Date(nowMon).toISOString())];
+    const next = nextSession(p, sessions, nowMon)!;
+    expect(next.day.label).toBe('Séance C');
+    expect(next.scheduledToday).toBe(false);
+    const key = (off: number) => { const d = new Date(nowMon + off * 24 * 3600 * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    expect(projectedDaysFor(p, sessions, nowMon, key(0))).toBeNull();
+    expect(projectedDaysFor(p, sessions, nowMon, key(2))?.map((d) => d.label)).toEqual([next.day.label]); // mercredi = C, comme l'accueil
   });
 });
 
