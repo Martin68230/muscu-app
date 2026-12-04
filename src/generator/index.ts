@@ -42,7 +42,7 @@ import { capCoreWeek } from './core-cap';
 import { addComplements } from './complements';
 import { addSportPrevention } from './sport-prevention';
 import { a1Allowed, lightenLegs } from './sport-legs-light';
-import { pickPlioSession, type PlioPick } from './plio-program';
+import { lightMixed, pickPlioSession, type PlioPick } from './plio-program';
 import { addCorrectifs, checkZones, enforceZoneCaps, makeRoomForNeck, fillGreyZones, fillToTarget, hasHeavyShoulderTrap, neckAllowed, zoneCapsOk } from './zones-check';
 import { zoneName } from '../zones/zones';
 export { checkZones, SLOTLESS_ZONES, slotlessFor } from './zones-check';
@@ -1123,6 +1123,23 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
       yield ex;
     }
   }
+  // R-PLIO dans les programmes (PV3-PLIO-1 à 5, D33 n° 1) : une séance de force avec jambes devient « mixte » (sauts en tête, jambes légères ensuite) quand la
+  // séance dédiée de sport ne porte pas déjà les sauts de la semaine. Jamais forcée : sans jour admissible, aucun saut (plio-program.ts).
+  const a1Early = sportAdapt?.a1Label ?? a1Placed;
+  const dedicatedHostsJumps = ded.kind === 'sport' && sportFamily(ctx.sports) === 'sauts' && !impactExclusion(ctx) && !ded.days.some((d) => sportMap?.[d]?.jumpLock)
+    && ded.days.some((d) => !ded.easyDays.includes(d) && jumpDayAllowed(d, heavyDays, ctx.level)) && jumpChoices(ctx).length > 0;
+  const plio: PlioPick | null = principal ? null : pickPlioSession({
+    ctx, goals: input.goals ?? [], sportPlan: p.sportPlan, sportMap, sessions: kept, dayOf, typeOf, heavyDays, a1Label: a1Early, dedicatedHostsJumps, pool, budgetSec: (l) => budget.get(l) ?? dSec,
+  });
+  if (plio) {
+    const ps = kept.find((x) => x.label === plio.label)!;
+    ps.exercises = plio.exercises;
+    ps.e1Sec = plio.e1Sec;
+    ps.e2Count = plio.e2Count;
+    msgs.push(msg.plio());
+    // Le temps du bloc de sauts est réservé : le remplissage ci-dessous ne le reprend pas.
+    budget.set(plio.label, (budget.get(plio.label) ?? dSec) - plio.extraSec);
+  }
   fillToTarget(kept, { ...zoneDeps, target: (s) => Math.min(dur.targetMin * 60, budget.get(s.label) ?? dSec), functional: functionalAlternatives });
   // « Mon sport » A1 (saisie-sport-v1.md §9) : la séance corps entier du créneau « jambes légères » passe ses jambes en mode léger (bilatéral, sans charge, 2 séries) ;
   // les séries de jambes retirées ne sont jamais reportées ailleurs.
@@ -1158,20 +1175,8 @@ function generateWeek(input: GeneratorInput, week: number): GenerateResult {
 
   // Semaine A1 : jamais d'exercice de jambes (même un correctif ou un complément : hip-thrust, fente…) hors de la séance A1 (jambes protégées les veilles de match / d'entraînement).
   if (a1Label) for (const s of kept) if (s.label !== a1Label) s.exercises = s.exercises.filter((e) => !(e.slot === 'correctif' && ['squat', 'fente', 'charniere'].includes(e.schema)));
-  // R-PLIO dans les programmes (PV3-PLIO-1 à 5, D33 n° 1) : une séance de force avec jambes devient « mixte » (sauts en tête, jambes légères ensuite) quand la
-  // séance dédiée de sport ne porte pas déjà les sauts de la semaine. Jamais forcée : sans jour admissible, aucun saut (plio-program.ts).
-  const dedicatedHostsJumps = ded.kind === 'sport' && sportFamily(ctx.sports) === 'sauts' && !impactExclusion(ctx) && !ded.days.some((d) => sportMap?.[d]?.jumpLock)
-    && ded.days.some((d) => !ded.easyDays.includes(d) && jumpDayAllowed(d, heavyDays, ctx.level)) && jumpChoices(ctx).length > 0;
-  const plio: PlioPick | null = principal ? null : pickPlioSession({
-    ctx, goals: input.goals ?? [], sportPlan: p.sportPlan, sportMap, sessions: kept, dayOf, typeOf, heavyDays, a1Label, dedicatedHostsJumps, pool, budgetSec: (l) => budget.get(l) ?? dSec,
-  });
-  if (plio) {
-    const ps = kept.find((x) => x.label === plio.label)!;
-    ps.exercises = plio.exercises;
-    ps.e1Sec = plio.e1Sec;
-    ps.e2Count = plio.e2Count;
-    msgs.push(msg.plio());
-  }
+  // R-PLIO : la séance mixte reste légère après les ajouts ci-dessus (rien n'est ajouté ni reporté, seulement allégé ou retiré).
+  if (plio) lightMixed(kept.find((x) => x.label === plio.label)!, zoneDeps.pool, ctx);
   const zoneState = checkZones(kept, ctx, pool);
   // Décision du 06/11/2026 : zones orange jamais affichées (bruit : 661 cas sur 662) ; grises citées seulement si un exercice existe.
   if (zoneState.greyFixable.length) msgs.push(msg.zonesGris(zoneState.greyFixable.map(zoneName)));
